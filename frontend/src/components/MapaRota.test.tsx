@@ -83,4 +83,31 @@ describe('MapaRota (Pop-up regulatório ANP)', () => {
     expect(within(popup).getByText('Etanol')).toBeInTheDocument()
     expect(within(popup).getByText('Diesel S10')).toBeInTheDocument()
   })
+
+  it('renderiza parada estimada com campos regulatórios nulos sem quebrar a interface', async () => {
+    const user = userEvent.setup()
+    const roteiroComNulls: Roteiro = {
+      ...roteiroAnpBr343,
+      id: 'rot-nulls',
+      paradas: [
+        {
+          id: 'parada-estimada-1',
+          nome: 'Parada estimada (km 160)',
+          latitude: -4.273,
+          longitude: -41.778,
+          estimada: true,
+          cnpj: null as unknown as string,
+          razao_social: null as unknown as string,
+          avaliacao: null as unknown as number,
+          tempo_autorizacao_anp: null as unknown as string,
+          combustiveis: [],
+          ranking_score: null as unknown as number,
+        },
+      ],
+    }
+
+    render(<MapaRota roteiro={roteiroComNulls} />)
+    await user.click(screen.getByRole('button', { name: 'Parada estimada (km 160)' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Parada estimada (km 160)')
+  })
 })

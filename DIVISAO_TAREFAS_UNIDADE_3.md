@@ -238,12 +238,12 @@ N8N_WEBHOOK_CLIMA=/webhook/turismo-clima
 
 Todas as evidências devem ser salvas em `docs/evidencias/` e referenciadas no `README.md`:
 
-- [ ] `docs/evidencias/01-workflows-ativos-n8n.png` — Workflows ativos no n8n (WF 1, WF 2, WF 3 e WF 4). *(Equipe)*
-- [ ] `docs/evidencias/02-alerta-dlq-telegram.png` — Alerta de incidente da DLQ no Telegram (Markdown, UUID de rastreio e stack trace). *(Mikaelle)*
-- [ ] `docs/evidencias/03-chatops-telegram.png` — Resposta de comando ChatOps no Telegram (`/status`, `/uptime`, `/telemetria`, `/testardlq`). *(Mikaelle)*
-- [ ] `docs/evidencias/04-popup-posto-anp-mapa.png` — Pop-up de posto ANP no mapa interativo (aberto por clique no marcador, ex.: BR-343 em Piripiri). *(Héber + Douglas)*
-- [ ] `docs/evidencias/05-dialogo-multilingue-gemini.png` — Diálogo multilíngue no Chat Gemini preservando nomes de patrimônios locais. *(Héber + Douglas)*
-- [ ] `docs/evidencias/06-roteiro-entregue-multicanal.png` — Roteiro entregue por E-mail (HTML transacional) ou WhatsApp via n8n. *(Héber)*
-- [ ] `docs/evidencias/07-logs-fastapi-backgroundtasks.png` — Logs do FastAPI comprovando execução em `BackgroundTasks`. *(Mikaelle)*
-- [ ] JSONs dos 4 workflows exportados e versionados em `n8n/workflows/`. *(Equipe)*
-- [ ] `README.md` atualizado documentando a arquitetura V3 (EDA com n8n), setup e todas as evidências. *(Equipe)*
+- [x] `docs/evidencias/01-workflows-ativos-n8n.png` — Workflows ativos no n8n (WF 1, WF 2, WF 3 e WF 4). *(Equipe)*
+- [x] `docs/evidencias/02-alerta-dlq-telegram.png` — Alerta de incidente da DLQ no Telegram (Markdown, UUID de rastreio e stack trace). *(Mikaelle)*
+- [x] `docs/evidencias/03-chatops-telegram.png` — Resposta de comando ChatOps no Telegram (`/status`, `/uptime`, `/telemetria`, `/testardlq`). *(Mikaelle)*
+- [x] `docs/evidencias/04-popup-posto-anp-mapa.png` — Pop-up de posto ANP no mapa interativo (aberto por clique no marcador, ex.: BR-343 em Piripiri). *(Héber + Douglas)*
+- [x] `docs/evidencias/05-dialogo-multilingue-gemini.png` — Diálogo multilíngue no Chat Gemini preservando nomes de patrimônios locais. *(Héber + Douglas)*
+- [x] `docs/evidencias/06-roteiro-entregue-multicanal.png` — Roteiro entregue por E-mail (HTML transacional) ou WhatsApp via n8n. *(Héber)*
+- [x] `docs/evidencias/07-logs-fastapi-backgroundtasks.png` — Logs do FastAPI comprovando execução em `BackgroundTasks`. *(Mikaelle)*
+- [x] JSONs dos 4 workflows exportados e versionados em `n8n/workflows/`. *(Equipe)*
+- [x] `README.md` atualizado documentando a arquitetura V3 (EDA com n8n), setup e todas as evidências. *(Equipe)*

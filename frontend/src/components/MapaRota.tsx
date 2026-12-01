@@ -37,14 +37,14 @@ function hasAnpData(stop: Parada): boolean {
   return Boolean(
     stop.cnpj ||
     stop.razao_social ||
-    stop.tempo_autorizacao_anp !== undefined ||
-    stop.avaliacao !== undefined ||
+    (stop.tempo_autorizacao_anp != null && stop.tempo_autorizacao_anp !== '') ||
+    stop.avaliacao != null ||
     (stop.combustiveis && stop.combustiveis.length > 0),
   )
 }
 
-function formatAuthTime(value: string | number | undefined, yearsSuffix: string, fallback: string): string {
-  if (value === undefined || value === '') return fallback
+function formatAuthTime(value: string | number | null | undefined, yearsSuffix: string, fallback: string): string {
+  if (value == null || value === '') return fallback
   if (typeof value === 'number') return `${value} ${yearsSuffix}`
   return value
 }
@@ -149,7 +149,7 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
                         <span className="anp-badge">
                           <ShieldCheck size={13} aria-hidden="true" /> {t.anpBadge}
                         </span>
-                        {stop.ranking_score !== undefined && (
+                        {stop.ranking_score != null && (
                           <span className="anp-rank">
                             {t.anpRanking}: {stop.ranking_score.toFixed(1)}
                           </span>
@@ -174,7 +174,7 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
                           <dt>{t.anpRating}</dt>
                           <dd className="anp-rating">
                             <Star size={12} aria-hidden="true" />
-                            {stop.avaliacao !== undefined ? `${stop.avaliacao.toFixed(1)} / 5.0` : t.notInformed}
+                            {stop.avaliacao != null ? `${stop.avaliacao.toFixed(1)} / 5.0` : t.notInformed}
                           </dd>
                         </div>
                         <div>

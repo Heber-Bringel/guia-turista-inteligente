@@ -351,7 +351,7 @@ export default function App() {
                       <div>
                         <dt>{t.maxAltitude}</dt>
                         <dd>
-                          {selected.altimetria?.altitude_maxima_m === undefined
+                          {selected.altimetria?.altitude_maxima_m == null
                             ? '—'
                             : `${Math.round(selected.altimetria.altitude_maxima_m)} m`}
                         </dd>
@@ -365,7 +365,7 @@ export default function App() {
                       <div>
                         <dt>{t.consumptionImpact}</dt>
                         <dd>
-                          {selected.altimetria?.impacto_consumo_percentual === undefined
+                          {selected.altimetria?.impacto_consumo_percentual == null
                             ? '—'
                             : `${selected.altimetria.impacto_consumo_percentual > 0 ? '+' : ''}${selected.altimetria.impacto_consumo_percentual.toFixed(1)}%`}
                         </dd>

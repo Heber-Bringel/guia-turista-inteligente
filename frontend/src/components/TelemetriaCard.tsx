@@ -8,8 +8,8 @@ interface TelemetriaCardProps {
   language?: SupportedLanguage
 }
 
-const formatCurrency = (value: number | undefined, locale: string) =>
-  value === undefined ? '—' : new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(value)
+const formatCurrency = (value: number | null | undefined, locale: string) =>
+  value == null ? '—' : new Intl.NumberFormat(locale, { style: 'currency', currency: 'BRL' }).format(value)
 
 const formatDuration = (minutes: number) => `${Math.floor(minutes / 60)}h ${Math.round(minutes % 60)}min`
 
@@ -21,12 +21,12 @@ export function TelemetriaCard({ roteiro, language = 'pt-BR' }: TelemetriaCardPr
     {
       icon: <CloudSun />,
       label: t.metricWeather,
-      value: roteiro.clima?.temperatura_c === undefined ? t.unavailable : `${Math.round(roteiro.clima.temperatura_c)} °C`,
+      value: roteiro.clima?.temperatura_c == null ? t.unavailable : `${Math.round(roteiro.clima.temperatura_c)} °C`,
     },
     {
       icon: <Mountain />,
       label: t.metricElevation,
-      value: roteiro.altimetria?.ganho_m === undefined ? t.unavailable : `${Math.round(roteiro.altimetria.ganho_m)} m`,
+      value: roteiro.altimetria?.ganho_m == null ? t.unavailable : `${Math.round(roteiro.altimetria.ganho_m)} m`,
     },
     { icon: <Leaf />, label: t.metricTotalCost, value: formatCurrency(roteiro.custos?.total, language) },
     { icon: <Users />, label: t.metricPerTraveler, value: formatCurrency(roteiro.custos?.por_passageiro, language) },

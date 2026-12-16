@@ -1,6 +1,5 @@
 """Ponto de entrada do microsserviço FastAPI (V3 EDA com n8n) - Guia do Turista Inteligente."""
 
-import os
 import time
 import traceback
 import uuid
@@ -13,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
+from app.db.session import banco_disponivel, criar_tabelas, eh_sqlite, obter_engine
 from app.core.logging_config import logger, set_correlation_id, setup_logging
 from app.routers.auth import router as auth_router
 from app.routers.roteiros import router as roteiros_router
@@ -37,9 +37,10 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     app.state.http_client = httpx.AsyncClient(limits=limits, timeout=timeout, headers=headers)
     logger.info("Pool de conexões httpx.AsyncClient instanciado em app.state.http_client.")
 
-    # Garante existência do diretório de dados
-    dados_path = settings.obter_caminho_dados()
-    dados_path.parent.mkdir(parents=True, exist_ok=True)
+    # Banco: no SQLite local as tabelas saem dos models; no Postgres quem cria é `alembic upgrade head`.
+    if eh_sqlite():
+        criar_tabelas()
+    logger.info("Banco de dados: %s", obter_engine().url.render_as_string(hide_password=True))
 
     yield
 
@@ -138,7 +139,7 @@ async def healthz() -> dict[str, str]:
     "/readyz",
     tags=["Observabilidade"],
     summary="Readiness Probe",
-    description="Verifica se o pool HTTP compartilhado está ativo e o disco tem permissão de escrita.",
+    description="Verifica se o pool HTTP compartilhado está ativo e se o banco de dados responde.",
 )
 async def readyz() -> JSONResponse:
     """Retorna 200 se a aplicação estiver apta a receber tráfego, ou 503 se algum recurso falhar."""
@@ -147,14 +148,13 @@ async def readyz() -> JSONResponse:
         and isinstance(app.state.http_client, httpx.AsyncClient)
         and not app.state.http_client.is_closed
     )
-    pasta_dados = settings.obter_caminho_dados().parent
-    pasta_gravavel = os.access(pasta_dados, os.W_OK) if pasta_dados.exists() else False
+    banco_ok = banco_disponivel()
 
-    esta_pronto = http_pronto and pasta_gravavel
+    esta_pronto = http_pronto and banco_ok
     conteudo = {
         "status": "ready" if esta_pronto else "not_ready",
         "http_client": http_pronto,
-        "storage_writable": pasta_gravavel,
+        "database": banco_ok,
     }
 
     status_code = status.HTTP_200_OK if esta_pronto else status.HTTP_503_SERVICE_UNAVAILABLE

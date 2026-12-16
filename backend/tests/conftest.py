@@ -15,21 +15,37 @@ if str(backend_dir) not in sys.path:
 
 from app.core.config import settings
 from app.core.cache import cache
+from app.db.base import Base
+from app.db.session import criar_tabelas, obter_engine
 from app.main import app
 
 
 @pytest.fixture(autouse=True)
 def isolar_ambiente_teste(tmp_path: Path) -> Generator[None, None, None]:
-    """Isola os dados de persistência e limpa o cache entre os testes."""
+    """Isola o banco e limpa o cache entre os testes.
+
+    Padrão: um SQLite novo por teste. Com TEST_DATABASE_URL (ex.: Postgres no CI) usa esse banco,
+    cria as tabelas e esvazia todas ao fim de cada teste.
+    """
     arquivo_teste = tmp_path / "viagens_teste.json"
     caminho_original = settings.DATA_FILE_PATH
+    url_original = settings.DATABASE_URL
+    url_teste = os.environ.get("TEST_DATABASE_URL")
 
     settings.DATA_FILE_PATH = str(arquivo_teste)
+    settings.DATABASE_URL = url_teste or f"sqlite:///{(tmp_path / 'teste.db').as_posix()}"
+    criar_tabelas()
     cache.clear()
 
     yield
 
+    if url_teste:
+        with obter_engine().begin() as conexao:
+            for tabela in reversed(Base.metadata.sorted_tables):
+                conexao.execute(tabela.delete())
+    obter_engine().dispose()
     settings.DATA_FILE_PATH = caminho_original
+    settings.DATABASE_URL = url_original
     cache.clear()
     if arquivo_teste.exists():
         try:

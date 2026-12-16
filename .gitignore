@@ -53,3 +53,6 @@ Thumbs.db
 # ==============================================================================
 *.log
 *.tmp
+
+# Banco SQLite local de desenvolvimento
+*.db

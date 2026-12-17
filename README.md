@@ -32,8 +32,8 @@ Na V3, a aplicação roda com **FastAPI + React 19/TypeScript + n8n** (detalhes 
 | O quê | Link |
 |---|---|
 | Frontend (Vercel) | https://guia-turista-inteligente.vercel.app |
-| API (Guara Cloud) | _a publicar_ — `https://URL-DA-API/api/v1` |
-| Documentação da API | _a publicar_ — `https://URL-DA-API/docs` |
+| API (Guara Cloud) | https://api-30b771-meu-projeto-73db.guaracloud.com/api/v1 |
+| Documentação da API | https://api-30b771-meu-projeto-73db.guaracloud.com/docs |
 
 ### O que mudou
 - **Persistência:** PostgreSQL com models SQLAlchemy 2.x (`Usuario`, `Viagem`, `TokenRevogado`) e migrations Alembic.

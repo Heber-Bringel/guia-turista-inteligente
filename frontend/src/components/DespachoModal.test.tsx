@@ -45,7 +45,9 @@ describe('DespachoModal', () => {
         resumo_guia: 'Guia personalizado de Recife para Salvador',
       }),
     )
-    expect(await screen.findByRole('status')).toHaveTextContent(/agendado/i)
+    const sucesso = await screen.findByRole('status')
+    expect(sucesso).toHaveTextContent('Seu roteiro está a caminho de heber@exemplo.com')
+    expect(sucesso).not.toHaveTextContent(/protocolo|dsp_999/i)
 
     // Alternar para WhatsApp
     await user.click(screen.getByRole('tab', { name: /whatsapp/i }))

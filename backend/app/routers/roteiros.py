@@ -880,8 +880,8 @@ async def despachar_roteiro_endpoint(
         destinatario=payload.destinatario,
         idioma=idioma,
         mensagem=(
-            f"Seu roteiro está sendo enviado por {canal_label} para {payload.destinatario} "
-            f"(protocolo {evento['protocolo']})."
+            f"Seu roteiro está a caminho de {payload.destinatario} por {canal_label}. "
+            "Ele chega em alguns minutos."
         ),
     )
 

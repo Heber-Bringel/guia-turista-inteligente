@@ -135,6 +135,8 @@ export interface TranslationKeys {
   dispatchSubmitting: string
   dispatchClose: string
   dispatchErrorFriendly: string
+  dispatchSuccessEmail: string
+  dispatchSuccessWhatsApp: string
   errorSessionExpired: string
   errorConflict: string
   errorValidation: string
@@ -204,6 +206,8 @@ const ptBR: TranslationKeys = {
   metricPerTraveler: 'Por viajante',
   unavailable: 'Indisponível',
   mapHintAnp: 'Clique em um marcador de posto no mapa para consultar os dados regulatórios da ANP.',
+  dispatchSuccessEmail: "Tudo certo! Seu roteiro está a caminho de {destinatario}. Ele chega em alguns minutos; se não aparecer, confira a caixa de spam.",
+  dispatchSuccessWhatsApp: "Tudo certo! Seu roteiro está a caminho do WhatsApp {destinatario}. Ele chega em alguns minutos.",
   mapRouteMain: "Sugestão {n} · Rota principal",
   mapRouteEconomic: "Sugestão {n} · Mais econômica",
   mapRouteAlternative: "Sugestão {n} · Alternativa",
@@ -333,6 +337,8 @@ const en: TranslationKeys = {
   metricPerTraveler: 'Per traveler',
   unavailable: 'Unavailable',
   mapHintAnp: 'Click a fuel station marker on the map to view ANP regulatory details.',
+  dispatchSuccessEmail: "All set! Your itinerary is on its way to {destinatario}. It should arrive in a few minutes; if it does not, check your spam folder.",
+  dispatchSuccessWhatsApp: "All set! Your itinerary is on its way to WhatsApp {destinatario}. It should arrive in a few minutes.",
   mapRouteMain: "Option {n} · Main route",
   mapRouteEconomic: "Option {n} · Most economical",
   mapRouteAlternative: "Option {n} · Alternative",
@@ -446,6 +452,8 @@ const es: TranslationKeys = {
   metricTotalCost: 'Costo total',
   metricPerTraveler: 'Por viajero',
   mapHintAnp: 'Haz clic en un marcador de estación en el mapa para ver los datos regulatorios de la ANP.',
+  dispatchSuccessEmail: "¡Listo! Tu itinerario va camino a {destinatario}. Llegará en unos minutos; si no aparece, revisa la carpeta de spam.",
+  dispatchSuccessWhatsApp: "¡Listo! Tu itinerario va camino al WhatsApp {destinatario}. Llegará en unos minutos.",
   mapRouteMain: "Opción {n} · Ruta principal",
   mapRouteEconomic: "Opción {n} · Más económica",
   mapRouteAlternative: "Opción {n} · Alternativa",
@@ -516,6 +524,8 @@ const fr: TranslationKeys = {
   metricTotalCost: 'Coût total',
   metricPerTraveler: 'Par voyageur',
   mapHintAnp: 'Cliquez sur un marqueur de station pour consulter les données réglementaires ANP.',
+  dispatchSuccessEmail: "C'est fait ! Votre itinéraire est en route vers {destinatario}. Il arrivera dans quelques minutes ; sinon, vérifiez vos spams.",
+  dispatchSuccessWhatsApp: "C'est fait ! Votre itinéraire est en route vers le WhatsApp {destinatario}. Il arrivera dans quelques minutes.",
   mapRouteMain: "Option {n} · Itinéraire principal",
   mapRouteEconomic: "Option {n} · Plus économique",
   mapRouteAlternative: "Option {n} · Alternative",
@@ -574,6 +584,8 @@ const zh: TranslationKeys = {
   metricTotalCost: '总费用',
   metricPerTraveler: '人均费用',
   mapHintAnp: '点击地图上的加油站标记即可查看 ANP 监管详情。',
+  dispatchSuccessEmail: "完成！您的行程正在发送至 {destinatario}，几分钟内即可收到；如未收到，请检查垃圾邮件文件夹。",
+  dispatchSuccessWhatsApp: "完成！您的行程正在发送至 WhatsApp {destinatario}，几分钟内即可收到。",
   mapRouteMain: "方案 {n} · 主要路线",
   mapRouteEconomic: "方案 {n} · 最经济",
   mapRouteAlternative: "方案 {n} · 备选",
@@ -632,6 +644,8 @@ const hi: TranslationKeys = {
   metricTotalCost: 'कुल लागत',
   metricPerTraveler: 'प्रति यात्री',
   mapHintAnp: 'ANP नियामक विवरण देखने के लिए मानचित्र पर ईंधन स्टेशन मार्कर पर क्लिक करें।',
+  dispatchSuccessEmail: "हो गया! आपकी यात्रा योजना {destinatario} पर भेजी जा रही है। यह कुछ मिनटों में पहुँच जाएगी; न मिले तो स्पैम फ़ोल्डर देखें।",
+  dispatchSuccessWhatsApp: "हो गया! आपकी यात्रा योजना WhatsApp {destinatario} पर भेजी जा रही है। यह कुछ मिनटों में पहुँच जाएगी।",
   mapRouteMain: "विकल्प {n} · मुख्य मार्ग",
   mapRouteEconomic: "विकल्प {n} · सबसे किफायती",
   mapRouteAlternative: "विकल्प {n} · वैकल्पिक",
@@ -690,6 +704,8 @@ const ar: TranslationKeys = {
   metricTotalCost: 'التكلفة الإجمالية',
   metricPerTraveler: 'لكل مسافر',
   mapHintAnp: 'انقر على علامة محطة الوقود على الخريطة لعرض البيانات التنظيمية لـ ANP.',
+  dispatchSuccessEmail: "تم! خط سير رحلتك في طريقه إلى {destinatario}. سيصل خلال دقائق؛ إن لم يظهر فتحقق من مجلد الرسائل غير المرغوب فيها.",
+  dispatchSuccessWhatsApp: "تم! خط سير رحلتك في طريقه إلى واتساب {destinatario}. سيصل خلال دقائق.",
   mapRouteMain: "الخيار {n} · المسار الرئيسي",
   mapRouteEconomic: "الخيار {n} · الأكثر اقتصادًا",
   mapRouteAlternative: "الخيار {n} · بديل",
@@ -750,6 +766,8 @@ const ru: TranslationKeys = {
   metricTotalCost: 'Общая стоимость',
   metricPerTraveler: 'На путешественника',
   mapHintAnp: 'Нажмите на маркер АЗС на карте, чтобы увидеть регуляторные данные ANP.',
+  dispatchSuccessEmail: "Готово! Ваш маршрут отправляется на {destinatario}. Он придёт через несколько минут; если нет, проверьте папку «Спам».",
+  dispatchSuccessWhatsApp: "Готово! Ваш маршрут отправляется в WhatsApp {destinatario}. Он придёт через несколько минут.",
   mapRouteMain: "Вариант {n} · Основной маршрут",
   mapRouteEconomic: "Вариант {n} · Самый экономичный",
   mapRouteAlternative: "Вариант {n} · Альтернатива",

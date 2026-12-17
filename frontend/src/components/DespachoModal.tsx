@@ -87,8 +87,10 @@ export function DespachoModal({
         ...(guideText ? { resumo_guia: guideText } : {}),
         roteiro,
       }
-      const response = await onDispatch(payload)
-      setSuccessMessage(response.mensagem)
+      await onDispatch(payload)
+      // Mensagem montada no idioma da interface; o protocolo técnico fica só na resposta da API
+      const template = canal === 'email' ? t.dispatchSuccessEmail : t.dispatchSuccessWhatsApp
+      setSuccessMessage(template.replace('{destinatario}', trimmed))
     } catch {
       setErrorMessageText(t.dispatchErrorFriendly)
     } finally {

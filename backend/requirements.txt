@@ -16,6 +16,10 @@ sqlalchemy>=2.0.36
 alembic>=1.14.0
 psycopg[binary]>=3.2.0
 
+# Autenticação JWT e validação Google ID Token (Unidade IV)
+PyJWT>=2.9.0
+google-auth[requests]>=2.35.0
+
 # Testes e qualidade (o plugin pytest do anyio já acompanha o Starlette)
 pytest>=8.0.0
 ruff>=0.9.0

@@ -5,11 +5,12 @@ import uuid
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.core.config import settings
 from app.routers import roteiros as roteiros_module
 from app.services import n8n_service
 from app.services.storage_service import salvar_nova_viagem_sync
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -255,13 +256,13 @@ def test_chat_roteiro_adapta_idioma_e_preserva_patrimonios_locais(
 def test_despachar_roteiro_multicanal_agenda_background_task(
     client: TestClient,
     auth_headers: dict[str, str],
+    usuario_teste_id: str,
     canal: str,
     destinatario: str,
 ) -> None:
     """Verifica se POST /api/v1/roteiros/despachar agenda envio em BackgroundTasks para turismo-despachar-roteiro."""
-    user_id = auth_headers["X-User-Id"]
     salvar_nova_viagem_sync(
-        user_id,
+        usuario_teste_id,
         {
             "id": "rot_piripiri_01",
             "origem": {"cidade": "Teresina", "uf": "PI"},

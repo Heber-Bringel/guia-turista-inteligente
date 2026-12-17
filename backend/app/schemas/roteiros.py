@@ -1,6 +1,7 @@
 """Esquemas Pydantic v2 estritos para planejamento, geolocalização, postos ANP, chat IA, despacho multicanal e suporte."""
 
-from typing import Annotated, Any, Literal
+from datetime import datetime
+from typing import Annotated, Any, Literal, TypeAlias
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -46,6 +47,7 @@ class ProviderDiagnostic(BaseModel):
     """Diagnóstico individual do status de cada serviço externo integrado."""
 
     model_config = ConfigDict(
+        from_attributes=True,
         extra="forbid",
         json_schema_extra={
             "example": {
@@ -64,7 +66,7 @@ class ProviderDiagnostic(BaseModel):
 class Localidade(BaseModel):
     """Coordenadas e identificação de uma localidade geográfica."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     cidade: str
     uf: str
@@ -75,7 +77,7 @@ class Localidade(BaseModel):
 class GeoJsonGeometry(BaseModel):
     """Estrutura GeoJSON LineString para representação de polilinhas de rota."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     type: Literal["LineString"] = "LineString"
     coordinates: list[list[float]]
@@ -92,7 +94,7 @@ class RotaAlternativa(GeoJsonGeometry):
 class ParadaItem(BaseModel):
     """Ponto de parada programada ao longo da rota com dados regulatórios da ANP (V3)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     id: str | None = None
     nome: str
@@ -116,7 +118,7 @@ class ParadaItem(BaseModel):
 class AtrativoItem(BaseModel):
     """Ponto turístico ou cultural sugerido no destino."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     id: str
     nome: str
@@ -128,7 +130,7 @@ class AtrativoItem(BaseModel):
 class ClimaInfo(BaseModel):
     """Informações meteorológicas do destino."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     temperatura_c: float | None = None
     umidade_percentual: float | None = None
@@ -139,7 +141,7 @@ class ClimaInfo(BaseModel):
 class PerfilAltimetricoPonto(BaseModel):
     """Amostra do perfil de elevação ao longo da rota."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     distancia_km: float
     altitude_m: float
@@ -150,7 +152,7 @@ class PerfilAltimetricoPonto(BaseModel):
 class AltimetriaInfo(BaseModel):
     """Dados de altimetria e perfil de elevação do percurso."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     ganho_m: float | None = None
     perda_m: float | None = None
@@ -165,7 +167,7 @@ class AltimetriaInfo(BaseModel):
 class CustosInfo(BaseModel):
     """Estimativa financeira do trajeto."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     combustivel_ou_energia: float | None = None
     pedagios: float | None = None
@@ -175,8 +177,8 @@ class CustosInfo(BaseModel):
     emissoes_kg_co2: float | None = None
 
 
-class RoteiroRequest(BaseModel):
-    """Requisição principal de planejamento de roteiro."""
+class RoteiroCreate(BaseModel):
+    """Requisição principal de planejamento de roteiro (entrada Create)."""
 
     model_config = ConfigDict(
         extra="forbid",
@@ -231,6 +233,9 @@ class RoteiroRequest(BaseModel):
     @classmethod
     def validar_ufs(cls, v: str) -> str:
         return validar_uf(v)
+
+
+RoteiroRequest: TypeAlias = RoteiroCreate
 
 
 class MapaRotaRequest(BaseModel):
@@ -352,7 +357,7 @@ class ChatRoteiroRequest(BaseModel):
 class ChatRoteiroResponse(BaseModel):
     """Resposta do diálogo interativo com Gemini, adaptada ao idioma de Accept-Language."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     resposta: str
     idioma: str = "pt"
@@ -401,7 +406,7 @@ class DespacharRoteiroRequest(BaseModel):
 class DespacharRoteiroResponse(BaseModel):
     """Confirmação de agendamento do despacho multicanal em BackgroundTasks."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(from_attributes=True, extra="forbid")
 
     status: str = "agendado"
     protocolo: str
@@ -411,13 +416,16 @@ class DespacharRoteiroResponse(BaseModel):
     mensagem: str
 
 
-class MarcarVisitaRequest(BaseModel):
-    """Requisição para alternar status de visita de um atrativo ou parada."""
+class MarcarVisitaUpdate(BaseModel):
+    """Requisição para alternar status de visita de um atrativo ou parada (entrada Update)."""
 
     model_config = ConfigDict(extra="forbid")
 
     atrativo_id: str = Field(..., min_length=1)
     visitado: bool = Field(...)
+
+
+MarcarVisitaRequest: TypeAlias = MarcarVisitaUpdate
 
 
 class ExportarGpxRequest(BaseModel):
@@ -438,9 +446,10 @@ class CompartilharRoteiroRequest(BaseModel):
 
 
 class RoteiroResponse(BaseModel):
-    """Resposta completa do planejamento do roteiro turístico."""
+    """Resposta completa do planejamento do roteiro turístico (saída Read)."""
 
     model_config = ConfigDict(
+        from_attributes=True,
         extra="forbid",
         json_schema_extra={
             "example": {
@@ -544,3 +553,35 @@ class RoteiroResponse(BaseModel):
     custos: CustosInfo | None = None
     diagnosticos: list[ProviderDiagnostic] = Field(default_factory=list)
     guia: str | None = None
+
+
+RoteiroRead: TypeAlias = RoteiroResponse
+
+
+class ViagemRead(BaseModel):
+    """Representação de leitura direta do model ORM `Viagem` armazenado no banco."""
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "pk": 1,
+                "roteiro_id": "rot_7f8a9b1c",
+                "usuario_id": "usr_google_1029384756",
+                "origem": "Teresina/PI",
+                "destino": "Parnaíba/PI",
+                "dados": {"id": "rot_7f8a9b1c"},
+                "criado_em": "2026-12-16T21:00:00Z",
+                "atualizado_em": "2026-12-16T21:05:00Z",
+            }
+        },
+    )
+
+    pk: int
+    roteiro_id: str
+    usuario_id: str
+    origem: str | None = None
+    destino: str | None = None
+    dados: dict[str, Any]
+    criado_em: datetime
+    atualizado_em: datetime

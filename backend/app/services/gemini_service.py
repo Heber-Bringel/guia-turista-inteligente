@@ -29,7 +29,7 @@ from app.services.idiomas import (
 )
 
 # Modelos tentados em ordem; GEMINI_MODEL (variável de ambiente), se definida, tem prioridade
-MODELOS_PADRAO = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
+MODELOS_PADRAO = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
 
 PERFIS_VIAJANTE: dict[str, str] = {
     "cultural": "Cultural",
@@ -304,9 +304,8 @@ def _modelos() -> list[str]:
 
 
 def _config_rapida(max_tokens: int = 400) -> types.GenerateContentConfig:
-    """Configuração de baixa latência: sem raciocínio interno e saída curta (o guia é minimalista)."""
+    """Configuração de baixa latência com saída curta (o guia é minimalista)."""
     return types.GenerateContentConfig(
-        thinking_config=types.ThinkingConfig(thinking_budget=0),
         temperature=0.7,
         max_output_tokens=max_tokens,
     )
@@ -585,7 +584,6 @@ def gerar_resposta_chat_contingencia(
 def _config_chat(instrucoes: str) -> types.GenerateContentConfig:
     return types.GenerateContentConfig(
         system_instruction=instrucoes,
-        thinking_config=types.ThinkingConfig(thinking_budget=0),
         temperature=0.7,
         max_output_tokens=900,
     )

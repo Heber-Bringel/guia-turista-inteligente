@@ -4,12 +4,13 @@ from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.routers import roteiros as roteiros_module
 from app.services.storage_service import (
     listar_viagens_usuario_sync,
     salvar_nova_viagem_sync,
 )
-from fastapi.testclient import TestClient
 
 
 @pytest.fixture
@@ -85,11 +86,13 @@ def test_validacao_rejeita_limites_numericos_com_422(
 # =============================================================================
 
 def test_requisicao_duplicada_em_andamento_retorna_409(
-    client: TestClient, auth_headers: dict[str, str], payload_valido: dict[str, object]
+    client: TestClient,
+    auth_headers: dict[str, str],
+    usuario_teste_id: str,
+    payload_valido: dict[str, object],
 ) -> None:
     """Verifica se uma requisição idêntica para o mesmo usuário resulta em 409 e libera a chave após conclusão."""
-    user_id = auth_headers["X-User-Id"]
-    chave = f"{user_id}:{payload_valido['origem_cidade']}_{payload_valido['origem_uf']}->{payload_valido['destino_cidade']}_{payload_valido['destino_uf']}".lower()
+    chave = f"{usuario_teste_id}:{payload_valido['origem_cidade']}_{payload_valido['origem_uf']}->{payload_valido['destino_cidade']}_{payload_valido['destino_uf']}".lower()
 
     # Simula a chave como já presente no conjunto de ativas
     roteiros_module.REQUISICOES_ATIVAS.add(chave)
@@ -115,9 +118,10 @@ def test_isolamento_total_de_historico_entre_usuarios(
     client: TestClient,
     auth_headers: dict[str, str],
     auth_headers_outro_usuario: dict[str, str],
+    usuario_teste_id: str,
 ) -> None:
     """Usuário A não pode visualizar, alterar ou excluir roteiros do Usuário B."""
-    user_a = auth_headers["X-User-Id"]
+    user_a = usuario_teste_id
 
     # Salva uma viagem no storage diretamente para o Usuário A
     viagem_a = {
@@ -394,10 +398,14 @@ def test_mapa_rota_retorna_geojson(client: TestClient) -> None:
         assert len(dados["coordinates"]) >= 2
 
 
-def test_exportar_gpx_download(client: TestClient, auth_headers: dict[str, str]) -> None:
+def test_exportar_gpx_download(
+    client: TestClient, auth_headers: dict[str, str], usuario_teste_id: str
+) -> None:
     """Verifica download de arquivo GPX 1.1 estruturado."""
-    user_id = auth_headers["X-User-Id"]
-    salvar_nova_viagem_sync(user_id, {"id": "rot_gpx_123", "origem": {"cidade": "A"}, "destino": {"cidade": "B"}})
+    salvar_nova_viagem_sync(
+        usuario_teste_id,
+        {"id": "rot_gpx_123", "origem": {"cidade": "A"}, "destino": {"cidade": "B"}},
+    )
 
     response = client.post(
         "/api/v1/roteiros/exportar/gpx",

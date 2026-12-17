@@ -1,6 +1,12 @@
 """Pacote de esquemas de validação Pydantic."""
 
-from app.schemas.auth import LoginResponse, TokenGoogleRequest, UsuarioPerfil
+from app.schemas.auth import (
+    LoginResponse,
+    LogoutResponse,
+    TokenGoogleRequest,
+    UsuarioPerfil,
+    UsuarioRead,
+)
 from app.schemas.roteiros import (
     AltimetriaInfo,
     AtrativoItem,
@@ -14,10 +20,14 @@ from app.schemas.roteiros import (
     Localidade,
     MapaRotaRequest,
     MarcarVisitaRequest,
+    MarcarVisitaUpdate,
     ParadaItem,
     ProviderDiagnostic,
+    RoteiroCreate,
+    RoteiroRead,
     RoteiroRequest,
     RoteiroResponse,
+    ViagemRead,
 )
 
 __all__ = [
@@ -32,13 +42,18 @@ __all__ = [
     "GuiaStreamRequest",
     "Localidade",
     "LoginResponse",
+    "LogoutResponse",
     "MapaRotaRequest",
     "MarcarVisitaRequest",
+    "MarcarVisitaUpdate",
     "ParadaItem",
     "ProviderDiagnostic",
+    "RoteiroCreate",
+    "RoteiroRead",
     "RoteiroRequest",
     "RoteiroResponse",
     "TokenGoogleRequest",
     "UsuarioPerfil",
+    "UsuarioRead",
+    "ViagemRead",
 ]
-

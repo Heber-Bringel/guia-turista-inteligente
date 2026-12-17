@@ -1,17 +1,32 @@
-"""Dependências injetáveis do FastAPI (cliente HTTP compartilhado, autenticação, X-Support-Key e Accept-Language)."""
+"""Dependências injetáveis do FastAPI (cliente HTTP compartilhado, autenticação JWT, X-Support-Key e Accept-Language)."""
 
 import hmac
-from typing import Annotated
+from typing import Annotated, Literal
 
 import httpx
-from fastapi import Header, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
 
-from app.core.cache import cache
 from app.core.config import settings
 from app.core.logging_config import logger
+from app.core.security import (
+    ConfiguracaoAuthError,
+    TokenExpiradoError,
+    TokenInvalidoError,
+    decodificar_token_acesso,
+)
+from app.db.session import get_db
+from app.repositories import auth as auth_repo
 from app.schemas.auth import UsuarioPerfil
 
 IDIOMAS_SUPORTADOS = {"pt", "en", "es", "fr", "zh", "hi", "ar", "ru"}
+
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    description="Token JWT Bearer emitido pelo backend.",
+)
 
 
 async def obter_http_client(request: Request) -> httpx.AsyncClient:
@@ -74,53 +89,83 @@ async def validar_support_key(
     return chave_recebida
 
 
-async def obter_usuario_ativo(
-    request: Request,
-    x_user_id: Annotated[str | None, Header(alias="X-User-Id")] = None,
-    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
+async def usuario_atual(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> UsuarioPerfil:
-    """Extrai e valida o usuário ativo a partir do cabeçalho X-User-Id ou Bearer Token.
-
-    Retorna HTTP 401 caso não haja nenhuma credencial de autenticação fornecida.
-    """
-    token_bearer: str | None = None
-    if authorization and authorization.lower().startswith("bearer "):
-        token_bearer = authorization[7:].strip()
-
-    # Prioridade de resolução de identidade:
-    # 1. X-User-Id direto
-    # 2. Bearer token
-    user_id = (x_user_id or token_bearer or "").strip()
-
-    if not user_id:
+    """Valida o JWT Bearer da requisição, verifica revogação no banco e carrega o usuário."""
+    if (
+        credentials is None
+        or credentials.scheme.lower() != "bearer"
+        or not credentials.credentials.strip()
+    ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sua sessão expirou ou credenciais ausentes. Entre novamente para continuar.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Verifica se há perfil cached em memória (especialmente visitantes)
-    perfil_salvo = cache.get(f"sessao:{user_id}")
-    if isinstance(perfil_salvo, dict):
-        try:
-            return UsuarioPerfil.model_validate(perfil_salvo)
-        except Exception as exc:  # noqa: BLE001
-            logger.debug("Falha ao validar perfil em cache para %s: %s", user_id, exc)
+    token = credentials.credentials.strip()
+    try:
+        claims = decodificar_token_acesso(token)
+    except ConfiguracaoAuthError as exc:
+        logger.error("Falha de configuração JWT: %s", exc)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Serviço de autenticação indisponível no momento.",
+        ) from exc
+    except TokenExpiradoError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token expirado. Entre novamente para continuar.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+    except TokenInvalidoError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token inválido ou adulterado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
 
-    # Se for ID com prefixo de visitante
-    if user_id.startswith(("visitante_", "visitante-")):
-        return UsuarioPerfil(
-            id=user_id,
-            nome="Viajante Visitante",
-            modo="visitante",
-            foto="/static/img/visitante.svg",
-            accessToken=user_id,
+    if auth_repo.token_revogado(db, claims["jti"]):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token revogado. Entre novamente para continuar.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # Caso padrão para usuários Google ou IDs autenticados
-    return UsuarioPerfil(
-        id=user_id,
-        nome="Viajante Conectado",
-        modo="google" if "google" in user_id else "visitante",
-        accessToken=user_id,
+    usuario = auth_repo.obter_usuario(db, claims["sub"])
+    if usuario is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuário da sessão não encontrado.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    modo: Literal["google", "visitante"] = (
+        "visitante" if (usuario.eh_visitante or claims["role"] == "visitante") else "google"
     )
+    nome_padrao = "Viajante Visitante" if modo == "visitante" else "Viajante Conectado"
+    foto_padrao = "/static/img/visitante.svg" if modo == "visitante" else None
+
+    return UsuarioPerfil(
+        id=usuario.id,
+        nome=usuario.nome or nome_padrao,
+        email=usuario.email,
+        foto=claims.get("foto") or foto_padrao,
+        modo=modo,
+        accessToken=token,
+        expiresAt=int(claims["exp"] * 1000),
+    )
+
+
+async def usuario_nao_visitante(
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+) -> UsuarioPerfil:
+    """Restringe rotas de escrita a usuários autenticados via Google (bloqueia visitantes com 403)."""
+    if user.modo == "visitante":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Visitantes não possuem permissão para gravar, alterar ou excluir viagens. Faça login com Google.",
+        )
+    return user

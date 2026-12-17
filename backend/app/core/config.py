@@ -48,8 +48,24 @@ class Settings(BaseSettings):
 
     # Segurança Operacional (ChatOps / Suporte Restrito)
     SUPPORT_API_KEY: str = Field(
-        default="guia-turista-support-key-v3",
+        default="",
         description="Chave obrigatória no cabeçalho X-Support-Key para endpoints de suporte e ChatOps.",
+    )
+
+    # Autenticação JWT (Unidade IV)
+    JWT_SECRET: str = Field(
+        default="",
+        description="Segredo HMAC para assinatura dos tokens JWT (HS256). Defina via variável de ambiente.",
+    )
+    JWT_ALGORITHM: str = Field(
+        default="HS256",
+        description="Algoritmo de assinatura JWT.",
+    )
+    JWT_EXPIRE_MINUTES: int = Field(
+        default=30,
+        ge=1,
+        le=1440,
+        description="Expiração curta (em minutos) dos tokens JWT emitidos pelo backend.",
     )
 
     # Orquestração n8n (Arquitetura Orientada a Eventos - EDA)

@@ -1,15 +1,33 @@
-"""Rotas de autenticação: Google OAuth (validação tokeninfo), visitante volátil e logout."""
+"""Rotas de autenticação: Google OAuth (verificação de id_token), visitante com JWT restrito e logout."""
 
-import time
-import uuid
+import asyncio
+from datetime import datetime, timezone
 from typing import Annotated
-import httpx
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials
+from sqlalchemy.orm import Session
+
 from app.core.cache import cache
-from app.core.config import settings
-from app.core.dependencies import obter_http_client
+from app.core.dependencies import bearer_scheme, usuario_atual
 from app.core.logging_config import logger
-from app.schemas.auth import LoginResponse, TokenGoogleRequest, UsuarioPerfil
+from app.core.security import (
+    ConfiguracaoAuthError,
+    GoogleAuthIndisponivelError,
+    TokenInvalidoError,
+    criar_token_acesso,
+    decodificar_token_acesso,
+    verificar_id_token_google,
+)
+from app.db.session import get_db
+from app.repositories import auth as auth_repo
+from app.schemas.auth import (
+    LoginResponse,
+    LogoutResponse,
+    TokenGoogleRequest,
+    UsuarioPerfil,
+    UsuarioRead,
+)
 
 router = APIRouter(prefix="/auth", tags=["Autenticação"])
 
@@ -18,71 +36,61 @@ router = APIRouter(prefix="/auth", tags=["Autenticação"])
     "/google",
     response_model=LoginResponse,
     summary="Login com Google Identity Services",
-    description="Valida o JWT emitido pelo Google no endpoint oauth2/tokeninfo e autentica o usuário.",
+    description="Verifica o id_token emitido pelo Google no backend e emite um JWT próprio (HS256).",
 )
 async def login_google(
     payload: TokenGoogleRequest,
-    client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> LoginResponse:
-    """Valida o token JWT recebido pelo frontend diretamente na infraestrutura do Google."""
-    url = f"https://oauth2.googleapis.com/tokeninfo?id_token={payload.credential}"
-
+    """Valida assinatura, audience e expiração do id_token Google e emite JWT assinado pelo backend."""
     try:
-        resp = await client.get(url, timeout=settings.TIMEOUT_SEGUNDOS)
-    except httpx.RequestError as exc:
-        logger.error("Falha de rede ao consultar Google TokenInfo: %s", exc)
+        dados_token = await asyncio.to_thread(verificar_id_token_google, payload.credential)
+    except (GoogleAuthIndisponivelError, ConfiguracaoAuthError) as exc:
+        logger.error("Falha ao verificar id_token do Google: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Não foi possível conectar ao serviço de autenticação do Google.",
         ) from exc
-
-    if resp.status_code != 200:
-        logger.warning("Token do Google rejeitado com status %d: %s", resp.status_code, resp.text)
+    except TokenInvalidoError as exc:
+        logger.warning("id_token do Google rejeitado: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token do Google inválido ou expirado.",
-        )
-
-    dados_token = resp.json()
-    token_aud = dados_token.get("aud")
-
-    # Se configurado GOOGLE_CLIENT_ID, valida audience
-    if settings.GOOGLE_CLIENT_ID and token_aud != settings.GOOGLE_CLIENT_ID:
-        logger.error("Audience inválido no token Google. Esperado: %s, recebido: %s", settings.GOOGLE_CLIENT_ID, token_aud)
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Audience do token não corresponde ao Client ID configurado.",
-        )
+            detail=str(exc),
+        ) from exc
 
     sub = str(dados_token.get("sub", "")).strip()
-    if not sub:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Identificador do usuário ausente no token do Google.",
-        )
+    nome = str(dados_token.get("name") or dados_token.get("given_name") or "Viajante Google")
+    email = dados_token.get("email") if isinstance(dados_token.get("email"), str) else None
+    foto = dados_token.get("picture") if isinstance(dados_token.get("picture"), str) else None
 
-    user_id = f"usr_google_{sub}"
-    nome = dados_token.get("name") or dados_token.get("given_name") or "Viajante Google"
-    email = dados_token.get("email")
-    foto = dados_token.get("picture")
-
-    perfil = UsuarioPerfil(
-        id=user_id,
-        nome=nome,
+    usuario = auth_repo.obter_ou_criar_usuario_google(
+        db,
+        google_sub=sub,
         email=email,
-        foto=foto,
-        modo="google",
-        accessToken=user_id,
-        expiresAt=int((time.time() + settings.VISITANTE_TTL_SEGUNDOS) * 1000),
+        nome=nome,
     )
 
-    # Armazena perfil no cache
-    cache.set(f"sessao:{user_id}", perfil.model_dump(), ttl_seconds=settings.VISITANTE_TTL_SEGUNDOS)
+    token, _jti, expira_em, expires_in = criar_token_acesso(
+        usuario_id=usuario.id,
+        role="google",
+        foto=foto,
+    )
+
+    perfil = UsuarioPerfil(
+        id=usuario.id,
+        nome=usuario.nome or nome,
+        email=usuario.email,
+        foto=foto,
+        modo="google",
+        accessToken=token,
+        expiresAt=int(expira_em.timestamp() * 1000),
+    )
 
     return LoginResponse(
         usuario=perfil,
-        access_token=user_id,
-        expires_in=settings.VISITANTE_TTL_SEGUNDOS,
+        access_token=token,
+        token_type="bearer",
+        expires_in=expires_in,
     )
 
 
@@ -90,57 +98,75 @@ async def login_google(
     "/visitante",
     response_model=LoginResponse,
     summary="Login temporário como visitante",
-    description="Cria uma identidade volátil com TTL de 2 horas para uso imediato sem cadastro.",
+    description="Cria um usuário visitante no banco e emite JWT com papel restrito (somente leitura).",
 )
-async def login_visitante() -> LoginResponse:
-    """Cria uma sessão de visitante isolada e com validade temporária."""
-    token_visitante = f"visitante_{uuid.uuid4().hex[:12]}"
-    ttl = settings.VISITANTE_TTL_SEGUNDOS
-    expires_at = int((time.time() + ttl) * 1000)
+async def login_visitante(
+    db: Annotated[Session, Depends(get_db)],
+) -> LoginResponse:
+    """Cria uma sessão de visitante isolada com JWT de papel restrito."""
+    usuario = auth_repo.criar_usuario_visitante(db)
+    token, _jti, expira_em, expires_in = criar_token_acesso(
+        usuario_id=usuario.id,
+        role="visitante",
+        foto="/static/img/visitante.svg",
+    )
 
     perfil = UsuarioPerfil(
-        id=token_visitante,
-        nome="Viajante Visitante",
+        id=usuario.id,
+        nome=usuario.nome or "Viajante Visitante",
         email=None,
         foto="/static/img/visitante.svg",
         modo="visitante",
-        accessToken=token_visitante,
-        expiresAt=expires_at,
+        accessToken=token,
+        expiresAt=int(expira_em.timestamp() * 1000),
     )
-
-    cache.set(f"sessao:{token_visitante}", perfil.model_dump(), ttl_seconds=ttl)
 
     return LoginResponse(
         usuario=perfil,
-        access_token=token_visitante,
-        expires_in=ttl,
+        access_token=token,
+        token_type="bearer",
+        expires_in=expires_in,
     )
 
 
 @router.post(
     "/logout",
+    response_model=LogoutResponse,
     status_code=status.HTTP_200_OK,
-    summary="Encerramento de sessão",
-    description="Aceita chamadas do navegador, inclusive via navigator.sendBeacon.",
+    summary="Encerramento de sessão e revogação do JWT",
+    description="Revoga o JWT atual na tabela tokens_revogados para impedir reutilização.",
 )
 async def logout(
-    request: Request,
-    response: Response,
-    x_user_id: Annotated[str | None, Header(alias="X-User-Id")] = None,
-) -> dict[str, str]:
-    """Invalida a sessão ativa do usuário no cache da aplicação."""
-    user_id = (x_user_id or "").strip()
-    if not user_id:
-        try:
-            body = await request.json()
-            if isinstance(body, dict):
-                user_id = str(body.get("user_id") or body.get("id") or "").strip()
-        except Exception:
-            pass
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    db: Annotated[Session, Depends(get_db)],
+) -> LogoutResponse:
+    """Invalida o token JWT atual gravando seu jti na tabela de tokens revogados."""
+    if credentials is not None and credentials.credentials.strip():
+        claims = decodificar_token_acesso(credentials.credentials.strip())
+        expira_em = datetime.fromtimestamp(claims["exp"], tz=timezone.utc)
+        auth_repo.revogar_token(db, jti=claims["jti"], expira_em=expira_em)
 
-    if user_id:
-        cache.delete(f"sessao:{user_id}")
-        logger.info("Sessão finalizada para o usuário: %s", user_id)
+    cache.delete(f"sessao:{user.id}")
+    logger.info("Sessão finalizada e token revogado para o usuário: %s", user.id)
+    return LogoutResponse(mensagem="Sessão encerrada com sucesso.")
 
-    return {"mensagem": "Sessão encerrada com sucesso."}
 
+@router.get(
+    "/me",
+    response_model=UsuarioRead,
+    summary="Dados do usuário autenticado",
+    description="Retorna os dados persistidos do usuário dono do JWT Bearer atual.",
+)
+async def obter_perfil_atual(
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    db: Annotated[Session, Depends(get_db)],
+) -> UsuarioRead:
+    """Lê o usuário autenticado diretamente do banco de dados."""
+    usuario = auth_repo.obter_usuario(db, user.id)
+    if usuario is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Usuário não encontrado.",
+        )
+    return UsuarioRead.model_validate(usuario)

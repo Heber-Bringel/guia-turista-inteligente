@@ -11,8 +11,7 @@ from fastapi.testclient import TestClient
 from app.core.circuit_breaker import CIRCUIT_BREAKERS, CircuitState
 from app.routers import roteiros as roteiros_module
 from app.services.gemini_service import gerar_guia_contingencia
-
-HEADERS = {"X-User-Id": "usr_teste_douglas"}
+from tests.conftest import criar_headers_autenticados
 
 SERVICOS_DO_ROTEADOR = [
     "buscar_coordenadas_async",
@@ -94,8 +93,15 @@ def test_roteador_usa_o_servico_real_e_nao_o_stub_de_import_error(nome: str) -> 
     assert funcao.__module__.startswith("app.services."), f"{nome} caiu no stub definido no roteador"
 
 
-def test_planejar_completo_com_os_servicos_reais(api_offline: TestClient) -> None:
-    resposta = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=HEADERS)
+@pytest.fixture
+def headers_douglas() -> dict[str, str]:
+    return criar_headers_autenticados("usr_teste_douglas", nome="Douglas Teste")
+
+
+def test_planejar_completo_com_os_servicos_reais(
+    api_offline: TestClient, headers_douglas: dict[str, str]
+) -> None:
+    resposta = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=headers_douglas)
 
     assert resposta.status_code == 200
     roteiro = resposta.json()
@@ -146,14 +152,16 @@ def test_planejar_completo_com_os_servicos_reais(api_offline: TestClient) -> Non
     assert diagnosticos["gemini"] == "parcial"
 
 
-def test_planejar_degrada_quando_clima_e_altimetria_falham(api_offline: TestClient) -> None:
+def test_planejar_degrada_quando_clima_e_altimetria_falham(
+    api_offline: TestClient, headers_douglas: dict[str, str]
+) -> None:
     def com_falhas(request: httpx.Request) -> httpx.Response:
         if request.url.host in ("api.open-meteo.com", "api.open-elevation.com"):
             return httpx.Response(503)
         return _provedores_simulados(request)
 
     api_offline.app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(com_falhas))
-    resposta = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=HEADERS)
+    resposta = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=headers_douglas)
 
     assert resposta.status_code == 200
     roteiro = resposta.json()
@@ -165,7 +173,9 @@ def test_planejar_degrada_quando_clima_e_altimetria_falham(api_offline: TestClie
     assert roteiro["custos"]["total"] > 0
 
 
-def test_destino_sem_estrada_degrada_com_a_mensagem_do_servico(api_offline: TestClient) -> None:
+def test_destino_sem_estrada_degrada_com_a_mensagem_do_servico(
+    api_offline: TestClient, headers_douglas: dict[str, str]
+) -> None:
     def ilha(request: httpx.Request) -> httpx.Response:
         if request.url.host == "router.project-osrm.org":
             rota = {"distance": 1.0, "duration": 1.0, "geometry": {"type": "LineString", "coordinates": GEOMETRIA}}
@@ -173,17 +183,19 @@ def test_destino_sem_estrada_degrada_com_a_mensagem_do_servico(api_offline: Test
         return _provedores_simulados(request)
 
     api_offline.app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(ilha))
-    resposta = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=HEADERS)
+    resposta = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=headers_douglas)
 
     assert resposta.status_code == 200
     rota = next(d for d in resposta.json()["diagnosticos"] if d["provedor"] == "rota")
     assert rota["status"] == "indisponivel" and "Considere voos ou barcos" in rota["mensagem"]
 
 
-def test_mapa_rota_devolve_a_geometria_real(api_offline: TestClient) -> None:
+def test_mapa_rota_devolve_a_geometria_real(
+    api_offline: TestClient, headers_douglas: dict[str, str]
+) -> None:
     corpo = {k: PAYLOAD[k] for k in ("origem_cidade", "origem_uf", "destino_cidade", "destino_uf", "preferencia_rota")}
 
-    resposta = api_offline.post("/api/v1/roteiros/mapa-rota", json=corpo, headers=HEADERS)
+    resposta = api_offline.post("/api/v1/roteiros/mapa-rota", json=corpo, headers=headers_douglas)
 
     assert resposta.status_code == 200
     assert resposta.json() == {"type": "LineString", "coordinates": GEOMETRIA}
@@ -205,10 +217,12 @@ def test_endpoint_de_custos_usa_o_servico_real(client: TestClient) -> None:
     }
 
 
-def test_stream_guia_emite_o_guia_em_eventos_sse_validos(client: TestClient, sem_chave_gemini) -> None:
+def test_stream_guia_emite_o_guia_em_eventos_sse_validos(
+    client: TestClient, sem_chave_gemini, headers_douglas: dict[str, str]
+) -> None:
     corpo = {"destino": "Teresina - PI", "dias_estadia": 1, "estilo_viagem": "cultural", "clima_info": {}, "atrativos": [], "gastronomia": []}
 
-    resposta = client.post("/api/v1/roteiros/stream-guia", json=corpo, headers=HEADERS)
+    resposta = client.post("/api/v1/roteiros/stream-guia", json=corpo, headers=headers_douglas)
 
     assert resposta.status_code == 200
     assert resposta.headers["content-type"].startswith("text/event-stream")
@@ -218,11 +232,13 @@ def test_stream_guia_emite_o_guia_em_eventos_sse_validos(client: TestClient, sem
     assert "".join(e["chunk"] for e in eventos) == gerar_guia_contingencia("Teresina - PI", 1, {})
 
 
-def test_gpx_exportado_contem_a_rota_planejada(api_offline: TestClient) -> None:
-    roteiro = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=HEADERS).json()
+def test_gpx_exportado_contem_a_rota_planejada(
+    api_offline: TestClient, headers_douglas: dict[str, str]
+) -> None:
+    roteiro = api_offline.post("/api/v1/roteiros/planejar", json=PAYLOAD, headers=headers_douglas).json()
 
     # O histórico é gravado em tarefa de segundo plano; o TestClient a executa antes de devolver a resposta
-    resposta = api_offline.post("/api/v1/roteiros/exportar/gpx", json={"roteiro_id": roteiro["id"]}, headers=HEADERS)
+    resposta = api_offline.post("/api/v1/roteiros/exportar/gpx", json={"roteiro_id": roteiro["id"]}, headers=headers_douglas)
 
     assert resposta.status_code == 200
     assert resposta.headers["content-type"].startswith("application/gpx+xml")

@@ -21,10 +21,18 @@ from fastapi import (
     status,
 )
 from fastapi.responses import StreamingResponse
+from sqlalchemy.orm import Session
 
 from app.core.circuit_breaker import obter_circuit_breaker
-from app.core.dependencies import obter_http_client, obter_idioma, obter_usuario_ativo
+from app.core.dependencies import (
+    obter_http_client,
+    obter_idioma,
+    usuario_atual,
+    usuario_nao_visitante,
+)
 from app.core.logging_config import logger
+from app.db.session import get_db
+from app.repositories import viagens as viagens_repo
 from app.schemas.auth import UsuarioPerfil
 from app.schemas.roteiros import (
     AltimetriaInfo,
@@ -69,13 +77,7 @@ from app.services.n8n_service import (
 )
 from app.services.postos_service import localizar_paradas_async, projetar_paradas
 from app.services.rota_service import calcular_rota_osrm_async
-from app.services.storage_service import (
-    deletar_viagem_usuario,
-    listar_viagens_usuario,
-    marcar_atrativo_visitado,
-    obter_viagem_usuario,
-    salvar_nova_viagem,
-)
+from app.services.storage_service import salvar_nova_viagem
 
 router = APIRouter(prefix="/roteiros", tags=["Roteiros"])
 
@@ -236,7 +238,7 @@ async def planejar_roteiro(
     payload: RoteiroRequest,
     request: Request,
     background_tasks: BackgroundTasks,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_nao_visitante)],
     client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
     idioma: Annotated[str, Depends(obter_idioma)],
 ) -> Any:
@@ -728,7 +730,7 @@ async def planejar_roteiro(
 async def conversar_roteiro_chat(
     payload: ChatRoteiroRequest,
     background_tasks: BackgroundTasks,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
     client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
     idioma: Annotated[str, Depends(obter_idioma)],
 ) -> ChatRoteiroResponse:
@@ -818,7 +820,8 @@ async def conversar_roteiro_chat(
 async def despachar_roteiro_endpoint(
     payload: DespacharRoteiroRequest,
     background_tasks: BackgroundTasks,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    db: Annotated[Session, Depends(get_db)],
     client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
     idioma: Annotated[str, Depends(obter_idioma)],
 ) -> DespacharRoteiroResponse:
@@ -826,7 +829,7 @@ async def despachar_roteiro_endpoint(
     dados_roteiro: dict[str, Any] | None = payload.roteiro
 
     if dados_roteiro is None and payload.roteiro_id:
-        dados_roteiro = await obter_viagem_usuario(user.id, payload.roteiro_id)
+        dados_roteiro = viagens_repo.obter(db, user.id, payload.roteiro_id)
 
     if not dados_roteiro:
         raise HTTPException(
@@ -894,7 +897,7 @@ async def stream_guia(
     payload: GuiaStreamRequest,
     request: Request,
     background_tasks: BackgroundTasks,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
     client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
     idioma: Annotated[str, Depends(obter_idioma)],
 ) -> StreamingResponse:
@@ -980,10 +983,31 @@ async def calcular_custos_endpoint(payload: CustosRequest) -> CustosInfo:
     summary="Listar histórico de viagens do usuário autenticado",
 )
 async def listar_minhas_viagens(
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> list[dict[str, Any]]:
     """Garante isolamento estrito: retorna apenas roteiros pertencentes ao usuário da requisição."""
-    return await listar_viagens_usuario(user.id)
+    return viagens_repo.listar(db, user.id)
+
+
+@router.get(
+    "/{roteiro_id}",
+    response_model=dict[str, Any],
+    summary="Consultar roteiro específico do usuário autenticado",
+)
+async def obter_roteiro(
+    roteiro_id: str,
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    db: Annotated[Session, Depends(get_db)],
+) -> dict[str, Any]:
+    """Retorna um roteiro do usuário autenticado ou 404 caso não exista ou pertença a outro usuário."""
+    viagem = viagens_repo.obter(db, user.id, roteiro_id)
+    if not viagem:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Roteiro não encontrado no histórico deste usuário.",
+        )
+    return viagem
 
 
 @router.delete(
@@ -993,10 +1017,11 @@ async def listar_minhas_viagens(
 )
 async def excluir_roteiro(
     roteiro_id: str,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_nao_visitante)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     """Remove o roteiro se pertencer ao usuário autenticado. Retorna 404 se não encontrado."""
-    sucesso = await deletar_viagem_usuario(user.id, roteiro_id)
+    sucesso = viagens_repo.deletar(db, user.id, roteiro_id)
     if not sucesso:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -1013,11 +1038,12 @@ async def excluir_roteiro(
 async def marcar_visita(
     roteiro_id: str,
     payload: MarcarVisitaRequest,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_nao_visitante)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> dict[str, Any]:
     """Alterna o status de visitação de um atrativo em um roteiro pertencente ao usuário."""
-    roteiro = await marcar_atrativo_visitado(
-        user.id, roteiro_id, payload.atrativo_id, payload.visitado
+    roteiro = viagens_repo.marcar_visitado(
+        db, user.id, roteiro_id, payload.atrativo_id, payload.visitado
     )
     if not roteiro:
         raise HTTPException(
@@ -1033,10 +1059,11 @@ async def marcar_visita(
 )
 async def exportar_gpx_post(
     payload: ExportarGpxRequest,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    db: Annotated[Session, Depends(get_db)],
 ) -> Response:
     """Gera e faz o download do arquivo GPX 1.1 do roteiro solicitado."""
-    viagem = await obter_viagem_usuario(user.id, payload.roteiro_id)
+    viagem = viagens_repo.obter(db, user.id, payload.roteiro_id)
     if not viagem:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -1060,12 +1087,13 @@ async def exportar_gpx_post(
 async def compartilhar_roteiro(
     payload: CompartilharRoteiroRequest,
     background_tasks: BackgroundTasks,
-    user: Annotated[UsuarioPerfil, Depends(obter_usuario_ativo)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
+    db: Annotated[Session, Depends(get_db)],
     client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
     idioma: Annotated[str, Depends(obter_idioma)],
 ) -> dict[str, str]:
     """Dispara tarefa em segundo plano para envio do roteiro por e-mail via webhook do n8n."""
-    viagem = await obter_viagem_usuario(user.id, payload.roteiro_id)
+    viagem = viagens_repo.obter(db, user.id, payload.roteiro_id)
     if not viagem:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

@@ -3,6 +3,11 @@
 O frontend é um build estático do Vite (`frontend/dist`). Ele conversa com a API publicada na
 Guara Cloud pela variável `VITE_API_URL`, enviando `Authorization: Bearer <JWT>` em toda chamada.
 
+> **No ar:** https://guia-turista-inteligente.vercel.app (projeto `guia-turista-inteligente`,
+> branch de produção `main`: cada merge na `main` publica de novo).
+>
+> **Falta:** definir `VITE_API_URL` quando a API estiver na Guara e fazer Redeploy.
+
 ## 1. Projeto na Vercel
 1. **Add New → Project** e importe o repositório do GitHub.
 2. **Root Directory:** `frontend` (o `vercel.json` de lá define build `npm run build` e saída `dist`).
@@ -18,7 +23,7 @@ As variáveis `VITE_*` entram no build: depois de mudar alguma, faça **Redeploy
 
 ## 3. Ajustes fora da Vercel
 - **Backend (Guara):** incluir a URL da Vercel em `CORS_ORIGINS`, por exemplo
-  `["https://guia-turista.vercel.app"]`. Sem isso o navegador bloqueia as chamadas.
+  `["https://guia-turista-inteligente.vercel.app"]`. Sem isso o navegador bloqueia as chamadas.
 - **Google Cloud Console → Credenciais → Client ID OAuth:** adicionar a URL da Vercel em
   **Origens JavaScript autorizadas**. Sem isso o botão do Google não abre.
 

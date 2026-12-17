@@ -6,7 +6,8 @@ Guara Cloud pela variável `VITE_API_URL`, enviando `Authorization: Bearer <JWT>
 > **No ar:** https://guia-turista-inteligente.vercel.app (projeto `guia-turista-inteligente`,
 > branch de produção `main`: cada merge na `main` publica de novo).
 >
-> **Falta:** definir `VITE_API_URL` quando a API estiver na Guara e fazer Redeploy.
+> **API ligada:** `VITE_API_URL=https://api-30b771-meu-projeto-73db.guaracloud.com/api/v1`
+> (Production, Preview e Development). A origem da Vercel está no `CORS_ORIGINS` da API.
 
 ## 1. Projeto na Vercel
 1. **Add New → Project** e importe o repositório do GitHub.

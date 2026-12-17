@@ -27,3 +27,14 @@ curl -X POST http://localhost:5678/webhook/turismo-clima \
 
 A resposta traz `nivel` (`verde`, `amarelo` ou `vermelho`), `alertas`, a `previsao` diária e as `orientacoes`
 (`fonte_orientacoes` indica se vieram do Gemini ou da contingência).
+
+## Evidências da Unidade IV (API persistente, segura e publicada)
+
+| # | Arquivo | O que mostra |
+|---|---|---|
+| 08 | `08-docs-bearer-authorize.png` | `/docs` da API publicada com o esquema `BearerAuth` no Authorize e o cadeado nas rotas protegidas. |
+| 09 | `09a-sem-token-401.png` | `GET /api/v1/roteiros/minhas-viagens` sem token no Swagger: **401** com a mensagem de sessão ausente. |
+| 09 | `09b-visitante-403.png` | Visitante tentando planejar uma viagem no site: **403** ("Visitantes não possuem permissão para gravar..."). |
+| 10 | `10-postgres-usuarios-viagens.png` | Aba **Consulta** do serviço `banco` na Guara: usuários (Google e visitantes) e viagens gravados no Postgres. |
+| 11 | `11-guara-servicos-no-ar.png` | Projeto `guia-turista` na Guara com os serviços `api` e `banco` saudáveis. |
+| 12 | `12-frontend-vercel.png` | Frontend publicado em https://guia-turista-inteligente.vercel.app (e-mail da conta Google borrado). |

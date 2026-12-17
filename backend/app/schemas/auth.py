@@ -103,7 +103,7 @@ class LoginResponse(BaseModel):
                     "id": "visitante_7f8a9b1c2d3e",
                     "nome": "Viajante Visitante",
                     "email": None,
-                    "foto": "/static/img/visitante.svg",
+                    "foto": None,
                     "modo": "visitante",
                     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
                     "expiresAt": 1793280000000,

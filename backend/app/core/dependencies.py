@@ -146,13 +146,12 @@ async def usuario_atual(
         "visitante" if (usuario.eh_visitante or claims["role"] == "visitante") else "google"
     )
     nome_padrao = "Viajante Visitante" if modo == "visitante" else "Viajante Conectado"
-    foto_padrao = "/static/img/visitante.svg" if modo == "visitante" else None
 
     return UsuarioPerfil(
         id=usuario.id,
         nome=usuario.nome or nome_padrao,
         email=usuario.email,
-        foto=claims.get("foto") or foto_padrao,
+        foto=claims.get("foto"),
         modo=modo,
         accessToken=token,
         expiresAt=int(claims["exp"] * 1000),

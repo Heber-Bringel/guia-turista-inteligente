@@ -8,6 +8,8 @@ interface HistoricoViagensProps {
   loading: boolean
   selectedId?: string
   language?: SupportedLanguage
+  /** Visitante: nada é salvo, então o painel explica isso em vez de listar viagens. */
+  guest?: boolean
   onSelect: (roteiro: Roteiro) => void
   onDelete: (id: string) => void
 }
@@ -20,6 +22,7 @@ export function HistoricoViagens({
   loading,
   selectedId,
   language = 'pt-BR',
+  guest = false,
   onSelect,
   onDelete,
 }: HistoricoViagensProps) {
@@ -35,7 +38,13 @@ export function HistoricoViagens({
         </div>
       </div>
 
-      {loading ? (
+      {guest ? (
+        <div className="empty-state">
+          <MapPin size={24} />
+          <strong>{t.guestHistoryTitle}</strong>
+          <p>{t.guestHistoryBody}</p>
+        </div>
+      ) : loading ? (
         <div className="history-skeleton" aria-label="Carregando histórico"><span /><span /><span /></div>
       ) : items.length === 0 ? (
         <div className="empty-state">

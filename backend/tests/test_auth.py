@@ -100,12 +100,14 @@ def test_login_visitante_cria_usuario_e_emite_jwt_restrito(client: TestClient) -
     dados = response.json()
 
     assert dados["token_type"] == "bearer"
-    assert dados["expires_in"] == settings.JWT_EXPIRE_MINUTES * 60
+    # O visitante usa o TTL próprio (2 h), não a expiração curta do login Google
+    assert dados["expires_in"] == (settings.VISITANTE_TTL_SEGUNDOS // 60) * 60
     token = dados["access_token"]
     assert token.count(".") == 2
 
     usuario = dados["usuario"]
     assert usuario["modo"] == "visitante"
+    assert usuario["foto"] is None
     assert usuario["id"].startswith("visitante_")
     assert usuario["nome"] == "Viajante Visitante"
     assert usuario["accessToken"] == token
@@ -386,14 +388,10 @@ def test_ataque_x_user_id_forjado_falha_e_nao_acessa_viagem_de_outro_usuario(
 def test_visitante_recebe_403_nas_rotas_de_escrita(
     client: TestClient, auth_headers_visitante: dict[str, str]
 ) -> None:
-    """Garante que token de visitante não grava, altera nem exclui viagens (HTTP 403)."""
-    res_planejar = client.post(
-        "/api/v1/roteiros/planejar",
-        json=_payload_planejamento(),
-        headers=auth_headers_visitante,
-    )
-    assert res_planejar.status_code == 403
+    """Garante que token de visitante não altera nem exclui viagens (HTTP 403).
 
+    O planejamento é liberado para o visitante, mas não grava nada (ver test_roteiros).
+    """
     res_visita = client.patch(
         "/api/v1/roteiros/rot_qualquer/visitas",
         json={"atrativo_id": "atr_1", "visitado": True},

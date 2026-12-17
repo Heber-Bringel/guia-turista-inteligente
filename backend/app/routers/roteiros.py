@@ -234,13 +234,13 @@ def _selecionar_patrimonios_destino(destino: str, mensagem: str) -> list[str]:
     response_model=RoteiroResponse,
     summary="Planejar novo roteiro turístico com orquestração assíncrona e DLQ em BackgroundTasks",
     description="Pipeline com 2 estágios de asyncio.gather, propagação de Accept-Language, dados ANP e DLQ assíncrona.",
-    responses=respostas(401, 403, 409),
+    responses=respostas(401, 409),
 )
 async def planejar_roteiro(
     payload: RoteiroRequest,
     request: Request,
     background_tasks: BackgroundTasks,
-    user: Annotated[UsuarioPerfil, Depends(usuario_nao_visitante)],
+    user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
     client: Annotated[httpx.AsyncClient, Depends(obter_http_client)],
     idioma: Annotated[str, Depends(obter_idioma)],
 ) -> Any:
@@ -684,11 +684,13 @@ async def planejar_roteiro(
 
         # Persistência em background APENAS se o cliente não tiver desconectado
         if not await request.is_disconnected():
-            background_tasks.add_task(
-                salvar_nova_viagem,
-                user.id,
-                roteiro_response.model_dump(),
-            )
+            # Visitante planeja, mas não grava: o roteiro só existe na resposta.
+            if user.modo != "visitante":
+                background_tasks.add_task(
+                    salvar_nova_viagem,
+                    user.id,
+                    roteiro_response.model_dump(),
+                )
             # Evento EDA para o Workflow 4 (Open-Meteo + orientações Gemini), só com destino geocodificado
             if not (lat_d == 0.0 and lon_d == 0.0):
                 logger.info("[BackgroundTasks][Clima] Evento agendado para o WF4: destino=%s", destino_formatado)
@@ -938,11 +940,13 @@ async def stream_guia(
             guia_fallback = gerar_guia_contingencia(
                 payload.destino, payload.dias_estadia, payload.clima_info
             )
+            # "replace": o cliente troca o texto parcial pelo guia de contingência em vez de concatenar.
             erro_evento = json.dumps(
                 {
-                    "chunk": f"\n\n{guia_fallback}",
+                    "chunk": guia_fallback,
                     "done": True,
                     "fallback": True,
+                    "replace": True,
                 },
                 ensure_ascii=False,
             )

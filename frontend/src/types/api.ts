@@ -30,6 +30,8 @@ export interface StreamGuiaEvent {
   chunk: string
   done: boolean
   fallback?: boolean
+  /** Contingência: substitui o texto parcial já recebido em vez de concatenar. */
+  replace?: boolean
 }
 
 export interface SessionUser {

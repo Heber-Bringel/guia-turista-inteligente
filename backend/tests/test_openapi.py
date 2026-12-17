@@ -30,7 +30,6 @@ ROTAS_PUBLICAS: list[tuple[str, str]] = [
 ]
 
 ROTAS_SO_DONO_GRAVA: list[tuple[str, str]] = [
-    ("post", "/api/v1/roteiros/planejar"),
     ("delete", "/api/v1/roteiros/{roteiro_id}"),
     ("patch", "/api/v1/roteiros/{roteiro_id}/visitas"),
 ]

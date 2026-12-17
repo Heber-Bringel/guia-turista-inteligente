@@ -8,7 +8,8 @@ interface GuiaViajanteProps {
   text: string
   streaming: boolean
   language?: SupportedLanguage
-  onToggleVisit: (id: string, visitado: boolean) => void
+  /** Ausente para o visitante: sem roteiro salvo, não há visita para marcar. */
+  onToggleVisit?: (id: string, visitado: boolean) => void
 }
 
 export function GuiaViajante({
@@ -65,13 +66,15 @@ export function GuiaViajante({
                   <strong>{item.nome}</strong>
                   {item.descricao && <p>{item.descricao}</p>}
                 </div>
-                <button
-                  className={item.visitado ? 'visited' : ''}
-                  type="button"
-                  onClick={() => onToggleVisit(item.id, !item.visitado)}
-                >
-                  <Check size={15} /> {item.visitado ? t.visited : t.markVisited}
-                </button>
+                {onToggleVisit && (
+                  <button
+                    className={item.visitado ? 'visited' : ''}
+                    type="button"
+                    onClick={() => onToggleVisit(item.id, !item.visitado)}
+                  >
+                    <Check size={15} /> {item.visitado ? t.visited : t.markVisited}
+                  </button>
+                )}
               </li>
             ))}
           </ul>

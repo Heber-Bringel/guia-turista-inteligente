@@ -21,7 +21,7 @@ Ao iniciar, o container roda `alembic upgrade head` (cria/atualiza as tabelas) e
 | `SUPPORT_API_KEY` | chave longa e aleatória (ChatOps) |
 | `CORS_ORIGINS` | `["https://URL-DO-FRONTEND"]` |
 | `N8N_BASE_URL` | URL pública do n8n, se estiver no ar |
-| `JWT_SECRET` | (quando a autenticação JWT entrar) segredo longo e aleatório |
+| `JWT_SECRET` | **obrigatório**: segredo longo e aleatório que assina os tokens (sem ele o login responde 503) |
 
 Nenhum desses valores vai para o repositório.
 

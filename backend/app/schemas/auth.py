@@ -124,6 +124,10 @@ class LoginResponse(BaseModel):
 class LogoutResponse(BaseModel):
     """Resposta de encerramento de sessão após revogação do token."""
 
-    model_config = ConfigDict(from_attributes=True, extra="forbid")
+    model_config = ConfigDict(
+        from_attributes=True,
+        extra="forbid",
+        json_schema_extra={"example": {"mensagem": "Sessão encerrada com sucesso."}},
+    )
 
     mensagem: str = Field(..., description="Confirmação do encerramento da sessão.")

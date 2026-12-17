@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.cache import cache
 from app.core.dependencies import bearer_scheme, usuario_atual
 from app.core.logging_config import logger
+from app.core.openapi import respostas
 from app.core.security import (
     ConfiguracaoAuthError,
     GoogleAuthIndisponivelError,
@@ -37,6 +38,7 @@ router = APIRouter(prefix="/auth", tags=["Autenticação"])
     response_model=LoginResponse,
     summary="Login com Google Identity Services",
     description="Verifica o id_token emitido pelo Google no backend e emite um JWT próprio (HS256).",
+    responses=respostas(401, 503),
 )
 async def login_google(
     payload: TokenGoogleRequest,
@@ -135,6 +137,7 @@ async def login_visitante(
     status_code=status.HTTP_200_OK,
     summary="Encerramento de sessão e revogação do JWT",
     description="Revoga o JWT atual na tabela tokens_revogados para impedir reutilização.",
+    responses=respostas(401),
 )
 async def logout(
     user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
@@ -157,6 +160,7 @@ async def logout(
     response_model=UsuarioRead,
     summary="Dados do usuário autenticado",
     description="Retorna os dados persistidos do usuário dono do JWT Bearer atual.",
+    responses=respostas(401, 404),
 )
 async def obter_perfil_atual(
     user: Annotated[UsuarioPerfil, Depends(usuario_atual)],

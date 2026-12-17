@@ -2,7 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setCurrentLanguage } from '../i18n/language'
 import type { SessionUser } from '../types/api'
 import { roteiroFixture } from '../test/fixtures'
-import { conversarRoteiro, despacharRoteiro, errorMessage, listarRoteiros, parseSseStream } from './api'
+import type { PlanejamentoInput } from '../types/roteiro'
+import {
+  conversarRoteiro,
+  despacharRoteiro,
+  errorMessage,
+  excluirRoteiro,
+  listarRoteiros,
+  loginVisitante,
+  logoutBackend,
+  parseSseStream,
+  setUnauthorizedHandler,
+  transmitirGuia,
+} from './api'
 
 const encoder = new TextEncoder()
 
@@ -157,5 +169,96 @@ describe('API V3: Accept-Language, chat, despacho e higienização de erros', ()
       expect(msg).toMatch(/tente novamente/i)
       return true
     })
+  })
+})
+
+describe('Unidade IV: JWT Bearer, 401 e logout', () => {
+  const jsonResponse = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+  afterEach(() => {
+    setUnauthorizedHandler(null)
+  })
+
+  it('envia Authorization: Bearer e nunca X-User-Id nas chamadas autenticadas', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse([]))
+
+    await listarRoteiros(mockUser)
+    await excluirRoteiro('rot_1', mockUser).catch(() => undefined)
+
+    for (const call of fetchMock.mock.calls) {
+      const headers = call[1]?.headers as Headers
+      expect(headers.get('Authorization')).toBe('Bearer token-demo')
+      expect(headers.has('X-User-Id')).toBe(false)
+    }
+  })
+
+  it('não envia Authorization no login (ainda sem token)', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({
+      usuario: { id: 'vis_1', nome: 'Viajante Visitante', modo: 'visitante' },
+      access_token: 'jwt-visitante',
+      expires_in: 1800,
+    }))
+
+    const user = await loginVisitante()
+
+    const headers = fetchMock.mock.calls[0]?.[1]?.headers as Headers
+    expect(headers.has('Authorization')).toBe(false)
+    expect(user.accessToken).toBe('jwt-visitante')
+    expect(user.expiresAt).toBeGreaterThan(Date.now())
+  })
+
+  it('avisa o App quando o backend responde 401 e lança ApiError', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ detail: 'Token revogado.' }, 401))
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+
+    await expect(listarRoteiros(mockUser)).rejects.toMatchObject({ status: 401 })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+  })
+
+  it('403 e 404 não derrubam a sessão', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Visitantes não gravam.' }, 403))
+    fetchMock.mockResolvedValueOnce(jsonResponse({ detail: 'Roteiro não encontrado.' }, 404))
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+
+    await expect(excluirRoteiro('rot_1', mockUser)).rejects.toMatchObject({ status: 403 })
+    await expect(excluirRoteiro('rot_2', mockUser)).rejects.toMatchObject({ status: 404 })
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('401 no streaming do guia também volta ao login', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ detail: 'Token expirado.' }, 401))
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+
+    const input = {
+      origem: roteiroFixture.origem,
+      destino: roteiroFixture.destino,
+      dias: 2,
+    } as unknown as PlanejamentoInput
+    await expect(transmitirGuia(roteiroFixture, input, mockUser).next()).rejects.toMatchObject({ status: 401 })
+    expect(onUnauthorized).toHaveBeenCalledTimes(1)
+  })
+
+  it('logout chama POST /auth/logout com o Bearer e não dispara o handler de 401', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ detail: 'Token expirado.' }, 401))
+    const onUnauthorized = vi.fn()
+    setUnauthorizedHandler(onUnauthorized)
+
+    await logoutBackend(mockUser)
+
+    const [url, init] = fetchMock.mock.calls[0] ?? []
+    expect(String(url)).toMatch(/\/auth\/logout$/)
+    expect(init?.method).toBe('POST')
+    expect((init?.headers as Headers).get('Authorization')).toBe('Bearer token-demo')
+    expect(onUnauthorized).not.toHaveBeenCalled()
+  })
+
+  it('logout não quebra com a rede fora', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'))
+    await expect(logoutBackend(mockUser)).resolves.toBeUndefined()
   })
 })

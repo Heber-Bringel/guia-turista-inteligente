@@ -22,12 +22,14 @@ import {
   listarRoteiros,
   loginGoogle,
   loginVisitante,
+  logoutBackend,
   marcarParadaVisitada,
   planejarRoteiro,
+  setUnauthorizedHandler,
   transmitirGuia,
 } from './services/api'
 import { getCurrentPosition, isFarFromOrigin } from './services/geolocation'
-import { clearSession, restoreSavedGoogleUser, restoreSession, saveSession } from './services/session'
+import { clearSavedGoogleUser, clearSession, restoreSavedGoogleUser, restoreSession, saveSession } from './services/session'
 import type { SessionUser, SupportedLanguage } from './types/api'
 import type { CanalDespacho, Coordenada, PlanejamentoInput, Roteiro } from './types/roteiro'
 
@@ -117,6 +119,16 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [language, user])
 
+  useEffect(() => setUnauthorizedHandler(() => {
+    // O backend recusou o token (expirado, adulterado ou revogado): volta para a tela de login.
+    planningController.current?.abort()
+    clearSession()
+    setUser(null)
+    setGuide('')
+    setDispatchChannel(null)
+    setNotice({ tone: 'info', message: getTranslations(language).sessionExpiredNotice })
+  }), [language])
+
   const commitUser = (nextUser: SessionUser) => {
     saveSession(nextUser)
     setUser(nextUser)
@@ -137,6 +149,12 @@ export default function App() {
 
   const logout = () => {
     planningController.current?.abort()
+    if (user) void logoutBackend(user, language)
+    if (user?.modo === 'google') {
+      // O token Google salvo é revogado pelo logout; mantê-lo só geraria 401 ao restaurar.
+      clearSavedGoogleUser()
+      setSavedGoogleUser(null)
+    }
     clearSession()
     setUser(null)
     setGuide('')

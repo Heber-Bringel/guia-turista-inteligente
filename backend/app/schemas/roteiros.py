@@ -274,7 +274,10 @@ class MapaRotaRequest(BaseModel):
 class CustosRequest(BaseModel):
     """Requisição para cálculo detalhado de custos e emissões."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"example": {"distancia_km": 1125.4, "tipo_veiculo": "gasolina", "consumo_medio": 12.0, "preco_unidade": 5.89, "capacidade_veiculo": 50.0, "passageiros": 2, "pedagios_estimados": 85.6}},
+    )
 
     distancia_km: Annotated[float, Field(ge=0)]
     tipo_veiculo: TipoVeiculo = "gasolina"
@@ -419,7 +422,10 @@ class DespacharRoteiroResponse(BaseModel):
 class MarcarVisitaUpdate(BaseModel):
     """Requisição para alternar status de visita de um atrativo ou parada (entrada Update)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"example": {"atrativo_id": "atrativo-3", "visitado": True}},
+    )
 
     atrativo_id: str = Field(..., min_length=1)
     visitado: bool = Field(...)
@@ -431,7 +437,10 @@ MarcarVisitaRequest: TypeAlias = MarcarVisitaUpdate
 class ExportarGpxRequest(BaseModel):
     """Requisição para exportação de arquivo GPX 1.1 da rota."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"example": {"roteiro_id": "c0a8012e-7d1f-4f3b-9a51-2b6f1d9e4a10"}},
+    )
 
     roteiro_id: str = Field(..., min_length=1)
 
@@ -439,7 +448,10 @@ class ExportarGpxRequest(BaseModel):
 class CompartilharRoteiroRequest(BaseModel):
     """Requisição de envio assíncrono do roteiro por e-mail ou link público."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={"example": {"roteiro_id": "c0a8012e-7d1f-4f3b-9a51-2b6f1d9e4a10", "email_destinatario": "amigo@example.com"}},
+    )
 
     roteiro_id: str = Field(..., min_length=1)
     email_destinatario: str = Field(..., min_length=5)

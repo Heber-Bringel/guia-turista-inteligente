@@ -31,6 +31,7 @@ from app.core.dependencies import (
     usuario_nao_visitante,
 )
 from app.core.logging_config import logger
+from app.core.openapi import respostas
 from app.db.session import get_db
 from app.repositories import viagens as viagens_repo
 from app.schemas.auth import UsuarioPerfil
@@ -233,6 +234,7 @@ def _selecionar_patrimonios_destino(destino: str, mensagem: str) -> list[str]:
     response_model=RoteiroResponse,
     summary="Planejar novo roteiro turístico com orquestração assíncrona e DLQ em BackgroundTasks",
     description="Pipeline com 2 estágios de asyncio.gather, propagação de Accept-Language, dados ANP e DLQ assíncrona.",
+    responses=respostas(401, 403, 409),
 )
 async def planejar_roteiro(
     payload: RoteiroRequest,
@@ -726,6 +728,7 @@ async def planejar_roteiro(
         "Constrói ou refina o roteiro via conversa considerando ritmo de viagem, acompanhantes e gastronomia, "
         "adaptando ao idioma de Accept-Language e preservando nomes próprios de patrimônios locais."
     ),
+    responses=respostas(401),
 )
 async def conversar_roteiro_chat(
     payload: ChatRoteiroRequest,
@@ -816,6 +819,7 @@ async def conversar_roteiro_chat(
         "Substitui o download manual direto por uma entrega multicanal exclusiva orientada a eventos "
         "em BackgroundTasks para o webhook turismo-despachar-roteiro do n8n."
     ),
+    responses=respostas(401),
 )
 async def despachar_roteiro_endpoint(
     payload: DespacharRoteiroRequest,
@@ -892,6 +896,7 @@ async def obter_mapa_rota(
     "/stream-guia",
     summary="Streaming progressivo do guia turístico com IA (SSE)",
     description="Transmite o guia em chunks SSE (text/event-stream) conforme é gerado, com cancelamento cooperativo.",
+    responses=respostas(401),
 )
 async def stream_guia(
     payload: GuiaStreamRequest,
@@ -981,6 +986,7 @@ async def calcular_custos_endpoint(payload: CustosRequest) -> CustosInfo:
     "/minhas-viagens",
     response_model=list[dict[str, Any]],
     summary="Listar histórico de viagens do usuário autenticado",
+    responses=respostas(401),
 )
 async def listar_minhas_viagens(
     user: Annotated[UsuarioPerfil, Depends(usuario_atual)],
@@ -994,6 +1000,7 @@ async def listar_minhas_viagens(
     "/{roteiro_id}",
     response_model=dict[str, Any],
     summary="Consultar roteiro específico do usuário autenticado",
+    responses=respostas(401, 404),
 )
 async def obter_roteiro(
     roteiro_id: str,
@@ -1014,6 +1021,7 @@ async def obter_roteiro(
     "/{roteiro_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Excluir roteiro do usuário autenticado",
+    responses=respostas(401, 403, 404),
 )
 async def excluir_roteiro(
     roteiro_id: str,
@@ -1034,6 +1042,7 @@ async def excluir_roteiro(
     "/{roteiro_id}/visitas",
     response_model=dict[str, Any],
     summary="Marcar atrativo ou parada como visitado",
+    responses=respostas(401, 403, 404),
 )
 async def marcar_visita(
     roteiro_id: str,
@@ -1056,6 +1065,7 @@ async def marcar_visita(
 @router.post(
     "/exportar/gpx",
     summary="Exportar roteiro em formato GPX 1.1",
+    responses=respostas(401, 404),
 )
 async def exportar_gpx_post(
     payload: ExportarGpxRequest,
@@ -1083,6 +1093,7 @@ async def exportar_gpx_post(
 @router.post(
     "/compartilhar",
     summary="Compartilhar roteiro por e-mail via n8n (BackgroundTasks)",
+    responses=respostas(401, 404),
 )
 async def compartilhar_roteiro(
     payload: CompartilharRoteiroRequest,

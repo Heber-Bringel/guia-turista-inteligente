@@ -40,9 +40,19 @@ export function clearSession(): void {
 export function restoreSavedGoogleUser(): SessionUser | null {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(SAVED_GOOGLE_KEY) ?? 'null')
-    return isSessionUser(parsed) && parsed.modo === 'google' ? parsed : null
+    if (!isSessionUser(parsed) || parsed.modo !== 'google') return null
+    if (!parsed.accessToken || (parsed.expiresAt && parsed.expiresAt <= Date.now())) {
+      localStorage.removeItem(SAVED_GOOGLE_KEY)
+      return null
+    }
+    return parsed
   } catch {
     localStorage.removeItem(SAVED_GOOGLE_KEY)
     return null
   }
+}
+
+/** Esquece a conta Google salva: usado no logout, quando o backend revoga o token dela. */
+export function clearSavedGoogleUser(): void {
+  localStorage.removeItem(SAVED_GOOGLE_KEY)
 }

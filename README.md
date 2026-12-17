@@ -1,6 +1,7 @@
 # 🇧🇷 Guia do Turista Inteligente
 
-> **Versão atual:** V3 — Sistema Viajante com n8n (AT07, Unidade III) — veja [V3 — Sistema Viajante com n8n](#-v3--sistema-viajante-com-n8n-at07)  
+> **Versão atual:** Unidade IV — API persistente, segura e publicada — veja [Unidade IV](#-unidade-iv--api-persistente-segura-e-publicada)  
+> Anterior: V3 — Sistema Viajante com n8n (AT07, Unidade III) — veja [V3 — Sistema Viajante com n8n](#-v3--sistema-viajante-com-n8n-at07)  
 > Histórico: Atividade 2 — Automação Web e Python | Unidade I (V1 em Flask, documentada mais abaixo)  
 > **Fork do grupo:** [Heber-Bringel/guia-turista-inteligente](https://github.com/Heber-Bringel/guia-turista-inteligente)  
 > **Repositório base do professor:** [maykolsampaio/guia-turista-inteligente](https://github.com/maykolsampaio/guia-turista-inteligente)
@@ -20,6 +21,76 @@ Na V3, a aplicação roda com **FastAPI + React 19/TypeScript + n8n** (detalhes 
 > Consulte o arquivo [DIVISAO_TAREFAS.md](./DIVISAO_TAREFAS.md) para o detalhamento completo das responsabilidades de cada integrante.
 
 > 🎤 **Roteiro da apresentação:** veja o [Roteiro de Apresentação](#-roteiro-de-apresentação). Cada tópico traz o que será explicado, a explicação e o código correspondente.
+
+---
+
+## 🔐 Unidade IV — API persistente, segura e publicada
+
+> Divisão de tarefas: [DIVISAO_TAREFAS_UNIDADE_4.pdf](./DIVISAO_TAREFAS_UNIDADE_4.pdf)
+
+### Links de produção
+| O quê | Link |
+|---|---|
+| Frontend (Vercel) | https://guia-turista-inteligente.vercel.app |
+| API (Guara Cloud) | _a publicar_ — `https://URL-DA-API/api/v1` |
+| Documentação da API | _a publicar_ — `https://URL-DA-API/docs` |
+
+### O que mudou
+- **Persistência:** PostgreSQL com models SQLAlchemy 2.x (`Usuario`, `Viagem`, `TokenRevogado`) e migrations Alembic.
+- **Autenticação:** o `id_token` do Google é verificado no backend, que emite um JWT próprio (HS256). Visitante recebe um token com papel restrito. O logout revoga o token.
+- **Autorização:** todas as rotas usam `Authorization: Bearer`; o antigo `X-User-Id` foi removido. Viagem de outro usuário responde **404** e visitante tentando gravar responde **403**.
+- **Documentação:** `/docs` com cadeado Bearer, tags, respostas 401/403/404/409/422 e exemplos.
+- **Frontend:** guarda o JWT, envia Bearer em toda chamada, volta ao login em qualquer 401 e chama o logout do backend.
+
+### Testando a API pelo `/docs`
+1. `POST /api/v1/auth/visitante` → copie o `access_token`.
+2. Clique em **Authorize** (cadeado) e cole o token.
+3. Chame `GET /api/v1/roteiros/minhas-viagens` → 200. Sem token → 401.
+4. `POST /api/v1/auth/logout` → o mesmo token passa a receber 401.
+
+### Rodando localmente com Postgres
+```bash
+docker run -d --name pg-guia -e POSTGRES_USER=guia -e POSTGRES_PASSWORD=guia -e POSTGRES_DB=guia -p 5432:5432 postgres:16
+
+cd backend
+cp ../.env.example ../.env   # preencha as variáveis abaixo
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload --port 8001
+
+cd ../frontend
+cp .env.example .env         # VITE_API_URL=http://localhost:8001/api/v1
+npm install && npm run dev
+```
+Sem `DATABASE_URL` o backend usa SQLite (`guia_turista.db`) e cria as tabelas sozinho.
+
+### Variáveis de ambiente
+| Variável | Onde | Para quê |
+|---|---|---|
+| `DATABASE_URL` | backend | `postgresql://usuario:senha@host:5432/banco` |
+| `JWT_SECRET` | backend | segredo longo e aleatório que assina os tokens |
+| `GOOGLE_CLIENT_ID` | backend | `aud` esperado no `id_token` do Google |
+| `GEMINI_API_KEY` | backend | guia e chat com IA |
+| `SUPPORT_API_KEY` | backend | rotas de suporte/ChatOps (`X-Support-Key`) |
+| `CORS_ORIGINS` | backend | `["https://guia-turista-inteligente.vercel.app"]` em produção |
+| `VITE_API_URL` | frontend | URL da API com `/api/v1` |
+| `VITE_GOOGLE_CLIENT_ID` | frontend | mesmo client ID do backend |
+
+Nenhum segredo vai para o repositório. Deploy: [backend na Guara](./docs/DEPLOY_GUARA.md) · [frontend na Vercel](./docs/DEPLOY_FRONTEND_VERCEL.md).
+
+### Testes
+```bash
+cd backend && python -m pytest        # inclui auth, autorização, persistência e openapi.json
+cd frontend && npm test               # inclui Bearer, 401 e logout no api.ts
+```
+
+### Evidências da Unidade IV
+| # | Evidência | Situação |
+|---|---|---|
+| 08 | `/docs` com o cadeado Bearer | a capturar com a API publicada |
+| 09 | Requisição sem token → 401 / visitante gravando → 403 | a capturar |
+| 10 | Banco Postgres com usuários e viagens | a capturar |
+| 11 | Painel da Guara com o serviço no ar | a capturar |
+| 12 | Frontend publicado na Vercel | a capturar |
 
 ---
 

@@ -21,6 +21,7 @@ const API_BASE_URL = (import.meta.env.VITE_API_URL as string | undefined)?.repla
 export const endpoints = {
   visitante: '/auth/visitante',
   google: '/auth/google',
+  logout: '/auth/logout',
   planejar: '/roteiros/planejar',
   mapa: '/roteiros/mapa-rota',
   historico: '/roteiros/minhas-viagens',
@@ -48,8 +49,25 @@ function headersFor(user: SessionUser | null, hasBody: boolean, language?: Suppo
   })
   if (hasBody) headers.set('Content-Type', 'application/json')
   if (user?.accessToken) headers.set('Authorization', `Bearer ${user.accessToken}`)
-  if (user?.id) headers.set('X-User-Id', user.id)
   return headers
+}
+
+type UnauthorizedHandler = () => void
+let unauthorizedHandler: UnauthorizedHandler | null = null
+
+/**
+ * Registra quem deve ser avisado quando o backend recusar o token (401) de uma chamada autenticada.
+ * O App usa isso para limpar a sessão e voltar à tela de login. Retorna a função que remove o registro.
+ */
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): () => void {
+  unauthorizedHandler = handler
+  return () => {
+    if (unauthorizedHandler === handler) unauthorizedHandler = null
+  }
+}
+
+function notifyUnauthorized(response: Response, user: SessionUser | null): void {
+  if (response.status === 401 && user?.accessToken) unauthorizedHandler?.()
 }
 
 async function parseError(response: Response, language?: SupportedLanguage): Promise<ApiError> {
@@ -85,7 +103,10 @@ async function request<T>(
     credentials: 'include',
     headers: headersFor(user, hasBody, language),
   })
-  if (!response.ok) throw await parseError(response, language)
+  if (!response.ok) {
+    notifyUnauthorized(response, user)
+    throw await parseError(response, language)
+  }
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
@@ -112,6 +133,23 @@ export async function loginGoogle(credential: string, language?: SupportedLangua
   )
   const accessToken = result.access_token ?? result.usuario.accessToken
   return { ...result.usuario, ...(accessToken ? { accessToken } : {}) }
+}
+
+/**
+ * Revoga o JWT no backend. Falhas (token já expirado, rede fora) não impedem o logout local,
+ * e um 401 aqui não dispara o handler de sessão expirada.
+ */
+export async function logoutBackend(user: SessionUser, language?: SupportedLanguage): Promise<void> {
+  if (!user.accessToken) return
+  try {
+    await fetch(`${API_BASE_URL}${endpoints.logout}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: headersFor(user, false, language),
+    })
+  } catch {
+    // O token ainda expira sozinho; o usuário sai localmente de qualquer forma.
+  }
 }
 
 export async function planejarRoteiro(
@@ -272,7 +310,10 @@ export async function* transmitirGuia(
     }),
     ...(signal ? { signal } : {}),
   })
-  if (!response.ok) throw await parseError(response, language)
+  if (!response.ok) {
+    notifyUnauthorized(response, user)
+    throw await parseError(response, language)
+  }
   if (!response.body) throw new ApiError(503, friendlyStatusMessage(503, language))
   yield* parseSseStream(response.body)
 }

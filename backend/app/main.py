@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.db.session import banco_disponivel, criar_tabelas, eh_sqlite, obter_engine
 from app.core.logging_config import logger, set_correlation_id, setup_logging
+from app.core.openapi import DESCRICAO_API, TAGS_METADATA
 from app.routers.auth import router as auth_router
 from app.routers.roteiros import router as roteiros_router
 from app.routers.telemetria import router as telemetria_router
@@ -54,11 +55,14 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    description=(
-        "Microsserviço backend assíncrono em Arquitetura Orientada a Eventos (EDA) com n8n para "
-        "planejamento de viagens turísticas, postos regulados ANP, chat multilíngue Gemini, "
-        "despacho multicanal (E-mail/WhatsApp), Dead Letter Queue (DLQ) e ChatOps Telegram."
-    ),
+    summary="API persistente e segura para planejamento de roteiros turísticos.",
+    description=DESCRICAO_API,
+    openapi_tags=TAGS_METADATA,
+    contact={
+        "name": "Equipe Guia do Turista Inteligente",
+        "url": "https://github.com/Heber-Bringel/guia-turista-inteligente",
+    },
+    swagger_ui_parameters={"persistAuthorization": True, "displayRequestDuration": True},
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",

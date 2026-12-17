@@ -253,8 +253,8 @@ async def test_resposta_da_ia_e_higienizada_e_os_atrativos_extraidos(modelos_fal
 
     texto, atrativos, diagnostico = await gerar_guia_ia_com_diagnostico_async("Teresina - PI", 1, "cultural")
 
-    assert diagnostico == {"status": "sucesso", "fallback_utilizado": False, "modelo": "gemini-2.5-flash", "motivo": None}
-    assert modelos.modelos_tentados == ["gemini-2.5-flash"]
+    assert diagnostico == {"status": "sucesso", "fallback_utilizado": False, "modelo": "gemini-3.8-flash", "motivo": None}
+    assert modelos.modelos_tentados == ["gemini-3.8-flash"]
     assert "Olá" not in texto and "Boa viagem" not in texto and "*" not in texto and "ATRATIVOS" not in texto
     assert "• Manhã: Passeie pelo Encontro dos Rios." in texto
     assert [a["nome"] for a in atrativos] == ["Encontro dos Rios", "Ponte Estaiada"]
@@ -270,17 +270,17 @@ async def test_modelo_da_variavel_de_ambiente_e_tentado_primeiro(monkeypatch: py
 
 
 async def test_falha_no_primeiro_modelo_tenta_o_proximo(modelos_falsos) -> None:
-    modelos = modelos_falsos(texto=TEXTO_DA_IA, erros={"gemini-2.5-flash": RuntimeError("429 cota")})
+    modelos = modelos_falsos(texto=TEXTO_DA_IA, erros={"gemini-3.8-flash": RuntimeError("429 cota")})
 
     _, _, diagnostico = await gerar_guia_ia_com_diagnostico_async("Teresina - PI", 1, "cultural")
 
-    assert modelos.modelos_tentados == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-    assert diagnostico["modelo"] == "gemini-2.5-flash-lite" and diagnostico["fallback_utilizado"] is False
+    assert modelos.modelos_tentados == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    assert diagnostico["modelo"] == "gemini-3.5-flash-lite" and diagnostico["fallback_utilizado"] is False
 
 
 async def test_falha_em_todos_os_modelos_aciona_a_contingencia(modelos_falsos) -> None:
     erro = RuntimeError("chave inválida")
-    modelos_falsos(erros={"gemini-2.5-flash": erro, "gemini-2.5-flash-lite": erro})
+    modelos_falsos(erros={"gemini-3.8-flash": erro, "gemini-3.5-flash-lite": erro})
 
     texto, _, diagnostico = await gerar_guia_ia_com_diagnostico_async("Teresina - PI", 1, "cultural")
 
@@ -339,7 +339,7 @@ async def test_stream_repassa_os_fragmentos_na_ordem_e_remove_markdown(modelos_f
 
 async def test_stream_falha_antes_do_primeiro_fragmento_cai_na_contingencia(modelos_falsos) -> None:
     erro = RuntimeError("503")
-    modelos_falsos(erros={"gemini-2.5-flash": erro, "gemini-2.5-flash-lite": erro})
+    modelos_falsos(erros={"gemini-3.8-flash": erro, "gemini-3.5-flash-lite": erro})
 
     texto = "".join(await _consumir(PAYLOAD))
 
@@ -347,10 +347,10 @@ async def test_stream_falha_antes_do_primeiro_fragmento_cai_na_contingencia(mode
 
 
 async def test_stream_falha_antes_do_primeiro_fragmento_tenta_o_proximo_modelo(modelos_falsos) -> None:
-    modelos = modelos_falsos(pedacos=["ok"], erros={"gemini-2.5-flash": RuntimeError("429")})
+    modelos = modelos_falsos(pedacos=["ok"], erros={"gemini-3.8-flash": RuntimeError("429")})
 
     assert await _consumir(PAYLOAD) == ["ok"]
-    assert modelos.modelos_tentados == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    assert modelos.modelos_tentados == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
 
 
 async def test_stream_falha_no_meio_propaga_o_erro_sem_duplicar_texto(modelos_falsos) -> None:
@@ -362,7 +362,7 @@ async def test_stream_falha_no_meio_propaga_o_erro_sem_duplicar_texto(modelos_fa
             recebidos.append(chunk)
 
     assert recebidos == ["parte 1"]
-    assert modelos.modelos_tentados == ["gemini-2.5-flash"]  # não trocou de modelo depois de emitir texto
+    assert modelos.modelos_tentados == ["gemini-3.8-flash"]  # não trocou de modelo depois de emitir texto
 
 
 async def test_stream_usa_o_payload_no_prompt(monkeypatch: pytest.MonkeyPatch, modelos_falsos) -> None:

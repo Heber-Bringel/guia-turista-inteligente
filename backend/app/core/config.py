@@ -97,6 +97,10 @@ class Settings(BaseSettings):
     TIMEOUT_CLIMA: float = Field(default=4.0, description="Timeout específico para Open-Meteo.")
     TIMEOUT_ROTA: float = Field(default=6.0, description="Timeout específico para OSRM.")
     TIMEOUT_GEMINI: float = Field(default=8.0, description="Timeout específico para IA.")
+    TIMEOUT_GEMINI_CHAT: float = Field(
+        default=20.0,
+        description="Timeout do diálogo do roteiro: a resposta é mais longa e o viajante já espera por ela.",
+    )
 
     VISITANTE_TTL_SEGUNDOS: int = Field(
         default=7200, description="TTL em segundos (2h) para sessões voláteis de visitantes."

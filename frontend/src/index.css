@@ -194,6 +194,9 @@ p { text-wrap: pretty; }
 .chat-bubble-body { padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); font-size: .78rem; line-height: 1.55; white-space: pre-wrap; }
 .chat-bubble-user .chat-bubble-body { background: var(--brand-soft); border-color: transparent; }
 .chat-bubble-body p { margin: 0; }
+.chat-fallback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; padding: 6px 8px; border-left: 3px solid var(--warning); border-radius: 4px; background: var(--surface-muted); white-space: normal; }
+.chat-fallback small { flex: 1 1 200px; color: var(--ink-muted); font-size: .68rem; font-weight: 600; line-height: 1.4; }
+.chat-fallback .locate-chip { display: inline-flex; align-items: center; gap: 4px; }
 .chat-heritage { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
 .chat-heritage small { display: block; color: var(--ink-muted); font-size: .66rem; font-weight: 700; margin-bottom: 5px; }
 .chat-heritage div, .chat-suggestions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }

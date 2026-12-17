@@ -180,7 +180,7 @@ def calcular_ranking_score(
     return round(10.0 * score, 1)
 
 
-def _posto_do_registro(registro: dict[str, Any], hoje: date | None) -> dict[str, Any]:
+def posto_do_registro(registro: dict[str, Any], hoje: date | None = None) -> dict[str, Any]:
     """Converte um registro do catálogo ANP no formato de posto usado pelas paradas."""
     return {
         "nome": registro.get("nome_fantasia") or registro["razao_social"],
@@ -232,7 +232,7 @@ def _posto_do_osm(
     registro = _registro_correspondente(elemento, catalogo)
     tags = elemento.get("tags") or {}
     if registro is not None:
-        posto = _posto_do_registro(registro, hoje)
+        posto = posto_do_registro(registro, hoje)
         # A posição e o nome vêm do posto real mapeado; os dados regulatórios, da ANP
         posto["nome"] = tags.get("name") or posto["nome"]
         posto["latitude"] = float(elemento["lat"])
@@ -287,7 +287,7 @@ def ranquear_postos(
         if _somente_digitos(registro["cnpj"]) in cnpjs_usados:
             continue
         if haversine_km(lat, lon, registro["latitude"], registro["longitude"]) <= raio_km:
-            candidatos.append(_posto_do_registro(registro, hoje))
+            candidatos.append(posto_do_registro(registro, hoje))
 
     for posto in candidatos:
         distancia = haversine_km(lat, lon, posto["latitude"], posto["longitude"])

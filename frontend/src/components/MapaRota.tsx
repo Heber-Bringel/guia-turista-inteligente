@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { MapContainer, Marker, Polyline, Popup, TileLayer, useMap } from 'react-leaflet'
 import L, { type LatLngBoundsExpression } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
@@ -49,12 +49,26 @@ function formatAuthTime(value: string | number | null | undefined, yearsSuffix: 
   return value
 }
 
-function FitRoute({ bounds }: { bounds: LatLngBoundsExpression }) {
+/** Enquadra a rota só quando ela muda (outra viagem ou outra opção), preservando o zoom do viajante. */
+function FitRoute({ bounds, routeKey }: { bounds: LatLngBoundsExpression; routeKey: string }) {
   const map = useMap()
   useEffect(() => {
     map.fitBounds(bounds, { padding: [28, 28] })
-  }, [bounds, map])
+    // `bounds` é recalculado a cada render; a chave da rota é o que de fato indica uma rota nova
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeKey, map])
   return null
+}
+
+function formatTemplate(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match))
+}
+
+function routeLabel(nome: string | null | undefined, index: number, t: ReturnType<typeof getTranslations>): string {
+  const n = String(index + 1).padStart(2, '0')
+  if (index === 0) return formatTemplate(t.mapRouteMain, { n })
+  if (nome && /econ[oô]mica/i.test(nome)) return formatTemplate(t.mapRouteEconomic, { n })
+  return formatTemplate(t.mapRouteAlternative, { n })
 }
 
 export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
@@ -64,14 +78,14 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
   const options = [
     {
       key: `${roteiro.id}-0`,
-      nome: 'Sugestão 01 (Rota Principal)',
+      nome: routeLabel(null, 0, t),
       distancia_km: roteiro.distancia_km,
       duracao_minutos: roteiro.duracao_minutos,
       coordinates: roteiro.geometria.coordinates,
     },
     ...(roteiro.alternativas ?? []).map((alt, idx) => ({
       key: `${roteiro.id}-${idx + 1}`,
-      nome: alt.nome ?? `Sugestão 0${idx + 2} (Alternativa)`,
+      nome: routeLabel(alt.nome, idx + 1, t),
       distancia_km: alt.distancia_km ?? roteiro.distancia_km,
       duracao_minutos: alt.duracao_minutos ?? roteiro.duracao_minutos,
       coordinates: alt.coordinates,
@@ -84,7 +98,11 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
   const bounds: LatLngBoundsExpression = route.length > 1
     ? route
     : [[roteiro.origem.latitude, roteiro.origem.longitude], [roteiro.destino.latitude, roteiro.destino.longitude]]
-  const hasAnpStops = roteiro.paradas.some(hasAnpData)
+  const markers = useMemo(
+    () => [...roteiro.paradas, ...(roteiro.postos_rota ?? [])],
+    [roteiro.paradas, roteiro.postos_rota],
+  )
+  const hasAnpStops = markers.some(hasAnpData)
 
   return (
     <div className="map-section">
@@ -111,7 +129,7 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
           <span>{t.mapHintAnp}</span>
         </div>
       )}
-      <div className="map-wrap" aria-label={`Mapa da rota de ${roteiro.origem.cidade} para ${roteiro.destino.cidade}`}>
+      <div className="map-wrap" aria-label={formatTemplate(t.mapAriaLabel, { origem: roteiro.origem.cidade, destino: roteiro.destino.cidade })}>
         <MapContainer bounds={bounds} scrollWheelZoom={false} className="route-map">
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
@@ -131,7 +149,7 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
           <Marker position={[roteiro.destino.latitude, roteiro.destino.longitude]} icon={markerIcon}>
             <Popup>{t.mapDestination}: {roteiro.destino.cidade}</Popup>
           </Marker>
-          {roteiro.paradas.map((stop, index) => {
+          {markers.map((stop, index) => {
             const regulatory = hasAnpData(stop)
             const stopKey = stop.id ?? `${stop.latitude}-${stop.longitude}-${index}`
             // Pop-up do Leaflet é vinculado diretamente ao Marker e abre exclusivamente por clique.
@@ -205,7 +223,7 @@ export function MapaRota({ roteiro, language = 'pt-BR' }: MapaRotaProps) {
               </Marker>
             )
           })}
-          <FitRoute bounds={bounds} />
+          <FitRoute bounds={bounds} routeKey={activeOption.key} />
         </MapContainer>
       </div>
     </div>

@@ -189,3 +189,77 @@ async def test_eletrico_nao_usa_o_catalogo_da_anp(criar_client) -> None:
         paradas = await localizar_paradas_async(client, TRAJETO_BR343, distancia, autonomia, tipo_veiculo="eletrico")
 
     assert all(p["estimada"] is True and "cnpj" not in p for p in paradas)
+
+
+# --- Postos regulados ao longo da rota (independentes da autonomia) ---
+
+from app.services.anp_service import CATALOGO_ANP
+from app.services.postos_service import postos_anp_ao_longo_da_rota
+
+# Teresina -> Piripiri seguindo os postos do catálogo na BR-343 (rota curta: nenhuma parada obrigatória)
+TERESINA = [-42.801, -5.089]
+PIRIPIRI = [-41.776, -4.273]
+
+
+def _rota_pelos_postos(municipios: set[str]) -> list[list[float]]:
+    pontos = [[r["longitude"], r["latitude"]] for r in CATALOGO_ANP if r["municipio"] in municipios]
+    # Do sul (Teresina) para o norte (Piripiri)
+    return [TERESINA, *sorted(pontos, key=lambda c: c[1]), PIRIPIRI]
+
+
+def test_rota_curta_br343_lista_postos_anp_no_caminho() -> None:
+    rota = _rota_pelos_postos({"Teresina", "Campo Maior", "Piripiri"})
+
+    assert projetar_paradas(rota, 164.0, autonomia_km=500.0) == []  # a autonomia não exige parada
+    postos = postos_anp_ao_longo_da_rota(rota)
+
+    assert {p["municipio"] for p in postos} == {"Teresina", "Campo Maior", "Piripiri"}
+    km = [p["distancia_origem_km"] for p in postos]
+    assert km == sorted(km)
+    assert [p["id"] for p in postos] == [f"posto_anp_{i}" for i in range(1, len(postos) + 1)]
+    for posto in postos:
+        assert posto["estimada"] is False
+        assert posto["cnpj"] and posto["razao_social"] and posto["combustiveis"]
+        assert posto["tempo_autorizacao_anp"] is not None
+        assert 0 < posto["ranking_score"] <= 10
+        assert "fonte" not in posto
+
+
+def test_postos_longe_da_rota_ficam_de_fora() -> None:
+    # Teresina -> Brasília vai para o sul; os postos do catálogo ficam ao norte, na BR-343
+    postos = postos_anp_ao_longo_da_rota(TRAJETO)
+    assert all(p["municipio"] == "Teresina" for p in postos)
+
+    rota_bahia = [[-38.5, -12.9], [-40.0, -14.0]]
+    assert postos_anp_ao_longo_da_rota(rota_bahia) == []
+
+
+def test_postos_da_rota_excluem_cnpj_ja_usado_e_veiculo_eletrico() -> None:
+    rota = _rota_pelos_postos({"Piripiri"})
+    todos = postos_anp_ao_longo_da_rota(rota)
+    assert todos
+
+    usado = todos[0]["cnpj"]
+    restantes = postos_anp_ao_longo_da_rota(rota, excluir_cnpjs={usado})
+    assert usado not in {p["cnpj"] for p in restantes}
+    assert len(restantes) == len(todos) - 1
+
+    assert postos_anp_ao_longo_da_rota(rota, tipo_veiculo="eletrico") == []
+
+
+@pytest.mark.anyio
+async def test_overpass_principal_fora_do_ar_usa_o_espelho(criar_client) -> None:
+    hosts: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        hosts.append(request.url.host)
+        if request.url.host == "overpass-api.de":
+            return httpx.Response(502)
+        return httpx.Response(200, json={"elements": [{"lat": -7.001, "lon": -43.401, "tags": {"name": "Posto Espelho"}}]})
+
+    async with criar_client(handler) as client:
+        paradas = await localizar_paradas_async(client, TRAJETO, 1000.0, autonomia_km=1000.0)
+
+    assert hosts == ["overpass-api.de", "overpass.kumi.systems"]
+    assert paradas[0]["estimada"] is False
+    assert paradas[0]["nome"].startswith("Posto Espelho")

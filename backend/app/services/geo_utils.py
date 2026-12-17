@@ -46,3 +46,33 @@ def ponto_na_distancia(
     lon = coordenadas[baixo][0] + (coordenadas[alto][0] - coordenadas[baixo][0]) * fracao
     lat = coordenadas[baixo][1] + (coordenadas[alto][1] - coordenadas[baixo][1]) * fracao
     return lat, lon
+
+
+def projetar_na_polilinha(
+    lat: float, lon: float, coordenadas: list[list[float]], acumuladas: list[float]
+) -> tuple[float, float]:
+    """(distância em km do ponto até a polilinha, km percorridos na polilinha até o ponto mais próximo).
+
+    Cada segmento é tratado num plano local (equiretangular), preciso o bastante para segmentos de
+    rodovia de poucos km; a distância final é medida com Haversine até o ponto projetado.
+    """
+    if not coordenadas:
+        return math.inf, 0.0
+    if len(coordenadas) == 1:
+        return haversine_km(lat, lon, coordenadas[0][1], coordenadas[0][0]), 0.0
+
+    melhor_dist, melhor_ao_longo = math.inf, 0.0
+    cos_lat = math.cos(math.radians(lat))
+    for i, ((lon_a, lat_a), (lon_b, lat_b)) in enumerate(pairwise(coordenadas)):
+        # Plano local em graus, com a longitude escalada pelo cosseno da latitude
+        ax, ay = (lon_a - lon) * cos_lat, lat_a - lat
+        bx, by = (lon_b - lon) * cos_lat, lat_b - lat
+        dx, dy = bx - ax, by - ay
+        comprimento2 = dx * dx + dy * dy
+        t = 0.0 if comprimento2 == 0 else min(1.0, max(0.0, -(ax * dx + ay * dy) / comprimento2))
+        lat_p, lon_p = lat_a + t * (lat_b - lat_a), lon_a + t * (lon_b - lon_a)
+        dist = haversine_km(lat, lon, lat_p, lon_p)
+        if dist < melhor_dist:
+            melhor_dist = dist
+            melhor_ao_longo = acumuladas[i] + t * (acumuladas[i + 1] - acumuladas[i])
+    return melhor_dist, melhor_ao_longo

@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react'
-import { Bot, LoaderCircle, Send, Sparkles, UserRound } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Bot, LoaderCircle, RotateCcw, Send, Sparkles, UserRound } from 'lucide-react'
 import { getTranslations } from '../i18n/language'
 import type { SupportedLanguage } from '../types/api'
 import type {
@@ -20,6 +20,9 @@ interface ChatRoteiroProps {
   onSummaryUpdated?: (summary: string) => void
 }
 
+/** Turnos anteriores enviados ao backend: o contexto recente basta e a requisição não cresce sem limite. */
+export const MAX_HISTORICO = 12
+
 let nextChatMessageId = 1
 
 function createMessageId(prefix: 'user' | 'assistant'): string {
@@ -37,12 +40,19 @@ export function ChatRoteiro({
 }: ChatRoteiroProps) {
   const t = getTranslations(language)
   const [ritmo, setRitmo] = useState<RitmoViagem>('moderado')
-  const [acompanhantes, setAcompanhantes] = useState('Casal')
-  const [gastronomia, setGastronomia] = useState('Culinária típica regional')
+  const [acompanhantes, setAcompanhantes] = useState(() => t.chatDefaultCompanions)
+  const [gastronomia, setGastronomia] = useState(() => t.chatDefaultGastronomy)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMensagem[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
+
+  // Mantém a última mensagem (ou o indicador de envio) visível sem rolar a página inteira
+  useEffect(() => {
+    const box = messagesRef.current
+    if (box) box.scrollTop = box.scrollHeight
+  }, [messages, sending])
 
   const sendText = async (rawText: string) => {
     const trimmed = rawText.trim()
@@ -55,7 +65,7 @@ export function ChatRoteiro({
       criado_em: new Date().toISOString(),
     }
 
-    const historico = messages.map((msg) => ({ role: msg.role, content: msg.content }))
+    const historico = messages.slice(-MAX_HISTORICO).map((msg) => ({ role: msg.role, content: msg.content }))
     setMessages((prev) => [...prev, userMsg])
     setInput('')
     setError(null)
@@ -67,8 +77,8 @@ export function ChatRoteiro({
         dias_estadia: diasEstadia,
         estilo_viagem: estiloViagem,
         ritmo_viagem: ritmo,
-        acompanhantes: acompanhantes.trim() || 'Casal',
-        preferencias_gastronomia: gastronomia.trim() || 'Culinária típica regional',
+        acompanhantes: acompanhantes.trim() || t.chatDefaultCompanions,
+        preferencias_gastronomia: gastronomia.trim() || t.chatDefaultGastronomy,
         mensagem: trimmed,
         historico,
         ...(roteiro.clima ? { clima_info: roteiro.clima } : {}),
@@ -80,6 +90,7 @@ export function ChatRoteiro({
         role: 'assistant',
         content: response.resposta,
         criado_em: new Date().toISOString(),
+        ...(response.fallback_utilizado ? { fallback_utilizado: true, pergunta: trimmed } : {}),
         ...(response.patrimonios_preservados && response.patrimonios_preservados.length > 0
           ? { patrimonios_preservados: response.patrimonios_preservados }
           : {}),
@@ -154,7 +165,7 @@ export function ChatRoteiro({
         </div>
       </div>
 
-      <div className="chat-messages" role="log" aria-live="polite" aria-busy={sending}>
+      <div className="chat-messages" role="log" aria-live="polite" aria-busy={sending} ref={messagesRef}>
         {messages.length === 0 ? (
           <p className="chat-empty">{t.chatEmpty}</p>
         ) : (
@@ -167,6 +178,21 @@ export function ChatRoteiro({
                 {message.role === 'user' ? <UserRound size={15} /> : <Bot size={15} />}
               </span>
               <div className="chat-bubble-body">
+                {message.fallback_utilizado && (
+                  <div className="chat-fallback" role="note">
+                    <small>{t.chatFallbackNotice}</small>
+                    {message.pergunta && (
+                      <button
+                        type="button"
+                        className="locate-chip"
+                        disabled={sending}
+                        onClick={() => void sendText(message.pergunta ?? '')}
+                      >
+                        <RotateCcw size={13} aria-hidden="true" /> {t.chatRetry}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <p>{message.content}</p>
                 {message.patrimonios_preservados && message.patrimonios_preservados.length > 0 && (
                   <div className="chat-heritage">

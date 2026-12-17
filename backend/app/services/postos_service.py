@@ -12,10 +12,24 @@ import httpx
 
 from app.core.config import settings
 from app.core.logging_config import logger
-from app.services.anp_service import CATALOGO_ANP, ranquear_postos
-from app.services.geo_utils import distancias_acumuladas_km, ponto_na_distancia
+from app.services.anp_service import (
+    CATALOGO_ANP,
+    calcular_ranking_score,
+    posto_do_registro,
+    ranquear_postos,
+)
+from app.services.geo_utils import (
+    distancias_acumuladas_km,
+    ponto_na_distancia,
+    projetar_na_polilinha,
+)
 
-URL_OVERPASS = "https://overpass-api.de/api/interpreter"
+# Instância principal e espelho público do Overpass: a principal responde 502/timeout com frequência
+URLS_OVERPASS = ("https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter")
+URL_OVERPASS = URLS_OVERPASS[0]
+TIMEOUT_OVERPASS_S = 4.0
+# Distância máxima, em km, entre um posto do catálogo ANP e a rota para ele aparecer no mapa
+CORREDOR_POSTOS_KM = 3.0
 
 # Reserva mínima (fração da autonomia) com que o veículo deve chegar a uma parada ou ao destino
 MARGEM_SEGURANCA = 0.18
@@ -83,17 +97,21 @@ async def _buscar_postos_osm(
     consulta = (
         f'[out:json][timeout:6];node["amenity"="{tag_amenity}"](around:{RAIO_BUSCA_M},{lat},{lon});out 10;'
     )
-    try:
-        resposta = await client.post(
-            URL_OVERPASS,
-            data={"data": consulta},
-            headers={"User-Agent": "GuiaTuristaInteligente/3.0 (FastAPI)", "Accept": "application/json"},
-            timeout=min(settings.TIMEOUT_ROTA, 2.5),
-        )
-        resposta.raise_for_status()
-        elementos = resposta.json().get("elements") or []
-    except (httpx.HTTPError, ValueError, AttributeError) as exc:
-        logger.warning("Overpass indisponível para (%s, %s): %s", lat, lon, type(exc).__name__)
+    elementos: list[Any] | None = None
+    for url in URLS_OVERPASS:
+        try:
+            resposta = await client.post(
+                url,
+                data={"data": consulta},
+                headers={"User-Agent": "GuiaTuristaInteligente/3.0 (FastAPI)", "Accept": "application/json"},
+                timeout=min(settings.TIMEOUT_ROTA, TIMEOUT_OVERPASS_S),
+            )
+            resposta.raise_for_status()
+            elementos = resposta.json().get("elements") or []
+            break
+        except (httpx.HTTPError, ValueError, AttributeError) as exc:
+            logger.warning("Overpass indisponível em %s para (%s, %s): %s", url, lat, lon, type(exc).__name__)
+    if elementos is None:
         return None
     return [e for e in elementos if isinstance(e, dict) and "lat" in e and "lon" in e]
 
@@ -160,3 +178,44 @@ async def localizar_paradas_async(
         if ranking:
             _aplicar_posto(parada, ranking[0])
     return paradas
+
+
+def postos_anp_ao_longo_da_rota(
+    coordenadas: list[list[float]],
+    tipo_veiculo: str = "gasolina",
+    corredor_km: float = CORREDOR_POSTOS_KM,
+    catalogo: tuple[dict[str, Any], ...] | list[dict[str, Any]] = CATALOGO_ANP,
+    excluir_cnpjs: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Postos regulados do catálogo ANP a até `corredor_km` da rota, na ordem em que aparecem no trajeto.
+
+    Independem da autonomia: mesmo numa rota curta (ex.: Teresina → Piripiri pela BR-343) o viajante vê
+    os postos autorizados no caminho, com o pop-up regulatório. O `ranking_score` usa a distância até a
+    rota como proximidade. Eletropostos não são regulados pela ANP, então veículo elétrico não recebe postos.
+    """
+    if tipo_veiculo == "eletrico" or len(coordenadas) < 2:
+        return []
+    excluir = excluir_cnpjs or set()
+    acumuladas = distancias_acumuladas_km(coordenadas)
+    postos: list[dict[str, Any]] = []
+    for registro in catalogo:
+        if registro["cnpj"] in excluir:
+            continue
+        distancia, ao_longo = projetar_na_polilinha(registro["latitude"], registro["longitude"], coordenadas, acumuladas)
+        if distancia > corredor_km:
+            continue
+        posto = posto_do_registro(registro)
+        posto.pop("fonte", None)
+        posto.update(
+            id=f"posto_anp_{len(postos) + 1}",
+            distancia_origem_km=round(ao_longo, 1),
+            estimada=False,
+            ranking_score=calcular_ranking_score(
+                posto.get("avaliacao"), posto.get("tempo_autorizacao_anp"), distancia, corredor_km
+            ),
+        )
+        postos.append(posto)
+    postos.sort(key=lambda p: p["distancia_origem_km"])
+    for indice, posto in enumerate(postos, start=1):
+        posto["id"] = f"posto_anp_{indice}"
+    return postos

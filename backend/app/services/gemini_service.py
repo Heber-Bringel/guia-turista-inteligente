@@ -576,9 +576,17 @@ def gerar_resposta_chat_contingencia(
         linhas.append(f"• {txt['dia'].format(n=n + 1)}: {' → '.join(do_dia)}")
     linhas.append(f"🍲 {txt['chat_gastronomia'].format(gastronomia=preferencias_gastronomia)}")
     dica = _dica_clima(clima_info, codigo) or txt["dica_generica"]
-    pedido = preservar_patrimonios(" ".join(mensagem.split()))[:90]
+    pedido = _encurtar_pedido(preservar_patrimonios(" ".join(mensagem.split())))
     linhas.append(f"💡 {dica} {txt['chat_ajuste'].format(pedido=pedido)}" if pedido else f"💡 {dica}")
     return "\n".join(linhas), list(txt["chat_sugestoes"])
+
+
+def _encurtar_pedido(texto: str, limite: int = 120) -> str:
+    """Encurta o texto no fim de uma palavra, com reticências, para nunca cortar o pedido no meio."""
+    if len(texto) <= limite:
+        return texto
+    corte = texto[:limite].rsplit(" ", 1)[0] or texto[:limite]
+    return corte.rstrip(" ,.;:") + "…"
 
 
 def _config_chat(instrucoes: str) -> types.GenerateContentConfig:
@@ -641,10 +649,10 @@ async def conversar_roteiro_ia_async(
     conteudo = historico_para_conteudo(historico, mensagem)
     try:
         bruto, modelo = await asyncio.wait_for(
-            _gerar_texto(conteudo, _config_chat(instrucoes)), timeout=settings.TIMEOUT_GEMINI
+            _gerar_texto(conteudo, _config_chat(instrucoes)), timeout=settings.TIMEOUT_GEMINI_CHAT
         )
     except asyncio.TimeoutError:
-        motivo = f"Timeout na chamada ao Gemini (limite de {settings.TIMEOUT_GEMINI:g}s excedido)"
+        motivo = f"Timeout na chamada ao Gemini (limite de {settings.TIMEOUT_GEMINI_CHAT:g}s excedido)"
     except Exception as exc:  # noqa: BLE001
         motivo = f"Falha na API Gemini: {type(exc).__name__}"
     else:

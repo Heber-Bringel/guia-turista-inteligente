@@ -11,8 +11,16 @@ fi
 # como o painel mostra, e separa nas variáveis DB_POSTGRESDB_* que o n8n entende.
 URL_BANCO="${N8N_DATABASE_URL:-$DATABASE_URL}"
 if [ -n "$URL_BANCO" ] && [ -z "$DB_POSTGRESDB_HOST" ]; then
-  eval "$(node -e '
-    const u = new URL(process.argv[1].replace(/^postgres(ql)?(\+\w+)?:/, "postgres:"));
+  # Captura antes do eval: assim um valor inválido derruba o boot (set -e) com uma mensagem clara,
+  # em vez de o n8n cair para localhost:5432.
+  VARS_BANCO="$(node -e '
+    let u;
+    try {
+      u = new URL(process.argv[1].replace(/^postgres(ql)?(\+\w+)?:/, "postgres:"));
+    } catch {
+      console.error("ERRO: N8N_DATABASE_URL não é uma URL válida (esperado postgresql://usuario:senha@host:5432/banco).");
+      process.exit(1);
+    }
     const q = (v) => "\x27" + String(v).replace(/\x27/g, "\x27\\\x27\x27") + "\x27";
     console.log("export DB_POSTGRESDB_HOST=" + q(u.hostname));
     console.log("export DB_POSTGRESDB_PORT=" + q(u.port || "5432"));
@@ -21,6 +29,7 @@ if [ -n "$URL_BANCO" ] && [ -z "$DB_POSTGRESDB_HOST" ]; then
     console.log("export DB_POSTGRESDB_PASSWORD=" + q(decodeURIComponent(u.password)));
     if (/sslmode=(require|verify)/.test(u.search)) console.log("export DB_POSTGRESDB_SSL_ENABLED=true");
   ' "$URL_BANCO")"
+  eval "$VARS_BANCO"
 fi
 
 # Sem chave fixa o n8n gera uma nova a cada container e as credenciais salvas deixam de abrir.

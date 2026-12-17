@@ -61,6 +61,9 @@ export interface TranslationKeys {
   historySubtitle: string
   historyEmptyTitle: string
   historyEmptyBody: string
+  guestHistoryTitle: string
+  guestHistoryBody: string
+  guestPlanNotice: string
   deleteConfirm: string
   footerLeft: string
   footerRight: string
@@ -156,7 +159,7 @@ const ptBR: TranslationKeys = {
   introOrigin: 'Origem',
   introDestination: 'Destino',
   signinHeading: 'Entre para abrir o planejador',
-  signinBody: 'Use sua conta Google ou continue como visitante por até duas horas. Seus roteiros ficam separados por usuário.',
+  signinBody: 'Entre com Google para salvar e enviar seus roteiros, ou explore como visitante por até duas horas (sem salvar).',
   signinButton: 'Explorar como visitante',
   signinLoading: 'Preparando sessão…',
   plannerTitle: 'Planeje sua próxima rota',
@@ -179,6 +182,9 @@ const ptBR: TranslationKeys = {
   historySubtitle: 'Seu histórico acompanha a sessão.',
   historyEmptyTitle: 'Nenhuma viagem ainda',
   historyEmptyBody: 'Seu primeiro roteiro aparecerá aqui depois do planejamento.',
+  guestHistoryTitle: 'Viagens não são salvas no modo visitante',
+  guestHistoryBody: 'Entre com Google para guardar o histórico, marcar visitas e receber o roteiro por E-mail ou WhatsApp.',
+  guestPlanNotice: 'Modo visitante: este roteiro não fica salvo. Entre com Google para guardar e enviar.',
   deleteConfirm: 'Excluir este roteiro do seu histórico?',
   footerLeft: 'Guia do Turista Inteligente · V3',
   footerRight: 'React 19 + FastAPI + n8n',
@@ -275,7 +281,7 @@ const en: TranslationKeys = {
   introOrigin: 'Origin',
   introDestination: 'Destination',
   signinHeading: 'Sign in to open the planner',
-  signinBody: 'Use your Google account or continue as a visitor for up to two hours. Your trips stay separated per user.',
+  signinBody: 'Sign in with Google to save and send your trips, or explore as a visitor for up to two hours (nothing is saved).',
   signinButton: 'Explore as visitor',
   signinLoading: 'Preparing session…',
   plannerTitle: 'Plan your next route',
@@ -298,6 +304,9 @@ const en: TranslationKeys = {
   historySubtitle: 'Your history follows your session.',
   historyEmptyTitle: 'No trips yet',
   historyEmptyBody: 'Your first itinerary will appear here after planning.',
+  guestHistoryTitle: 'Trips are not saved in visitor mode',
+  guestHistoryBody: 'Sign in with Google to keep your history, mark visits and get the itinerary by E-mail or WhatsApp.',
+  guestPlanNotice: 'Visitor mode: this itinerary is not saved. Sign in with Google to keep and send it.',
   deleteConfirm: 'Delete this itinerary from your history?',
   footerLeft: 'Smart Tourist Guide · V3',
   metricDistance: 'Distance',

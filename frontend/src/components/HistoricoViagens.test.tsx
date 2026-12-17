@@ -10,6 +10,12 @@ describe('HistoricoViagens', () => {
     expect(screen.getByText('Nenhuma viagem ainda')).toBeInTheDocument()
   })
 
+  it('explica ao visitante que as viagens não são salvas', () => {
+    render(<HistoricoViagens items={[roteiroFixture]} loading={false} guest onSelect={vi.fn()} onDelete={vi.fn()} />)
+    expect(screen.getByText('Viagens não são salvas no modo visitante')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /excluir roteiro/i })).not.toBeInTheDocument()
+  })
+
   it('seleciona e solicita exclusão de um roteiro', async () => {
     const user = userEvent.setup()
     const onSelect = vi.fn()

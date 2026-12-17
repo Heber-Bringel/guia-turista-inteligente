@@ -1,5 +1,6 @@
 """Testes exaustivos do ciclo de roteiros: validação 422, concorrência 409, isolamento e SSE."""
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import AsyncMock, patch
 
@@ -321,6 +322,40 @@ def test_planejar_roteiro_degradacao_controlada_quando_provedor_falha(
         assert diagnosticos.get("gemini") in ("indisponivel", "parcial")
 
 
+def test_visitante_planeja_mas_nao_grava(
+    client: TestClient, auth_headers_visitante: dict[str, str], payload_valido: dict[str, object]
+) -> None:
+    """Visitante recebe o roteiro calculado (200), mas nada vai para o banco."""
+    with (
+        patch.object(
+            roteiros_module,
+            "buscar_coordenadas_async",
+            new_callable=AsyncMock,
+            return_value=(-5.089, -42.801, "PI"),
+        ),
+        patch.object(
+            roteiros_module,
+            "calcular_rota_osrm_async",
+            new_callable=AsyncMock,
+            return_value={
+                "distancia_km": 164.0,
+                "duracao_minutos": 132.0,
+                "geometria": {"type": "LineString", "coordinates": [[-42.8, -5.0], [-41.7, -4.2]]},
+                "paradas": [],
+            },
+        ),
+        patch.object(roteiros_module, "salvar_nova_viagem", new_callable=AsyncMock) as salvar,
+    ):
+        response = client.post("/api/v1/roteiros/planejar", json=payload_valido, headers=auth_headers_visitante)
+
+    assert response.status_code == 200
+    assert response.json()["distancia_km"] == 164.0
+    salvar.assert_not_called()
+    historico = client.get("/api/v1/roteiros/minhas-viagens", headers=auth_headers_visitante)
+    assert historico.status_code == 200
+    assert historico.json() == []
+
+
 # =============================================================================
 # 6. Formato do Streaming SSE
 # =============================================================================
@@ -356,6 +391,35 @@ def test_stream_guia_emite_eventos_sse_formatados(
         assert 'data: {"chunk": "Bem-vindo a Brasília! ", "done": false}' in conteudo
         assert 'data: {"chunk": "Visite a Catedral Metropolitana.", "done": false}' in conteudo
         assert 'data: {"chunk": "", "done": true}' in conteudo
+
+
+def test_stream_guia_fallback_substitui_texto_parcial(
+    client: TestClient, auth_headers: dict[str, str]
+) -> None:
+    """Se a IA cai no meio do stream, o evento de contingência pede para substituir o texto já enviado."""
+    async def stream_que_falha(payload: dict):
+        yield "Texto cortado no mei"
+        raise RuntimeError("503 UNAVAILABLE")
+
+    with patch.object(roteiros_module, "gerar_guia_ia_stream_async", side_effect=stream_que_falha):
+        response = client.post(
+            "/api/v1/roteiros/stream-guia",
+            json={"destino": "Piripiri - PI", "dias_estadia": 2, "estilo_viagem": "cultural",
+                  "clima_info": {}, "atrativos": [], "gastronomia": []},
+            headers=auth_headers,
+        )
+
+    eventos = [
+        json.loads(linha[len("data: "):])
+        for linha in response.text.splitlines()
+        if linha.startswith("data: ")
+    ]
+    ultimo = eventos[-1]
+    assert ultimo["done"] is True
+    assert ultimo["fallback"] is True
+    assert ultimo["replace"] is True
+    assert not ultimo["chunk"].startswith("\n")
+    assert "Texto cortado" not in ultimo["chunk"]
 
 
 # =============================================================================

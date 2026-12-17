@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache
+from app.core.config import settings
 from app.core.dependencies import bearer_scheme, usuario_atual
 from app.core.logging_config import logger
 from app.core.openapi import respostas
@@ -107,17 +108,18 @@ async def login_visitante(
 ) -> LoginResponse:
     """Cria uma sessão de visitante isolada com JWT de papel restrito."""
     usuario = auth_repo.criar_usuario_visitante(db)
+    # A sessão do visitante dura VISITANTE_TTL_SEGUNDOS (2 h), como a tela de login promete.
     token, _jti, expira_em, expires_in = criar_token_acesso(
         usuario_id=usuario.id,
         role="visitante",
-        foto="/static/img/visitante.svg",
+        expires_minutes=max(1, settings.VISITANTE_TTL_SEGUNDOS // 60),
     )
 
     perfil = UsuarioPerfil(
         id=usuario.id,
         nome=usuario.nome or "Viajante Visitante",
         email=None,
-        foto="/static/img/visitante.svg",
+        foto=None,
         modo="visitante",
         accessToken=token,
         expiresAt=int(expira_em.timestamp() * 1000),

@@ -56,6 +56,7 @@ export default function App() {
   const planningController = useRef<AbortController | null>(null)
 
   const t = getTranslations(language)
+  const isGuest = user?.modo === 'visitante'
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -185,7 +186,8 @@ export default function App() {
     try {
       let content = ''
       for await (const event of transmitirGuia(roteiro, input, activeUser, signal, language)) {
-        content += event.chunk
+        // Se a IA cair no meio do stream, o guia de contingência substitui o texto cortado.
+        content = event.replace ? event.chunk : content + event.chunk
         setGuide(content)
         if (event.done) break
       }
@@ -209,7 +211,12 @@ export default function App() {
     try {
       const result = await planejarRoteiro(input, user, controller.signal, language)
       setSelected(result)
-      setHistory((items) => [result, ...items.filter((item) => item.id !== result.id)])
+      if (isGuest) {
+        // O backend não grava o roteiro do visitante: ele não entra no histórico.
+        setNotice({ tone: 'info', message: t.guestPlanNotice })
+      } else {
+        setHistory((items) => [result, ...items.filter((item) => item.id !== result.id)])
+      }
       if (currentPosition && isFarFromOrigin(currentPosition, result.origem)) {
         setNotice({ tone: 'warning', message: t.farOriginWarning })
       }
@@ -343,20 +350,24 @@ export default function App() {
                       <button className="button button-secondary" type="button" onClick={openMaps}>
                         <ExternalLink size={16} /> {t.mapsButton}
                       </button>
-                      <button
-                        className="button button-primary"
-                        type="button"
-                        onClick={() => setDispatchChannel('email')}
-                      >
-                        <Mail size={16} /> {t.sendEmailButton}
-                      </button>
-                      <button
-                        className="button button-secondary"
-                        type="button"
-                        onClick={() => setDispatchChannel('whatsapp')}
-                      >
-                        <MessageCircle size={16} /> {t.sendWhatsAppButton}
-                      </button>
+                      {!isGuest && (
+                        <>
+                          <button
+                            className="button button-primary"
+                            type="button"
+                            onClick={() => setDispatchChannel('email')}
+                          >
+                            <Mail size={16} /> {t.sendEmailButton}
+                          </button>
+                          <button
+                            className="button button-secondary"
+                            type="button"
+                            onClick={() => setDispatchChannel('whatsapp')}
+                          >
+                            <MessageCircle size={16} /> {t.sendWhatsAppButton}
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -396,7 +407,7 @@ export default function App() {
                     text={activeGuideText}
                     streaming={streaming}
                     language={language}
-                    onToggleVisit={(id, visited) => void toggleVisit(id, visited)}
+                    {...(isGuest ? {} : { onToggleVisit: (id: string, visited: boolean) => void toggleVisit(id, visited) })}
                   />
 
                   <ChatRoteiro
@@ -415,6 +426,7 @@ export default function App() {
               items={history}
               loading={historyLoading}
               language={language}
+              guest={isGuest}
               {...(selected ? { selectedId: selected.id } : {})}
               onSelect={(item) => {
                 setSelected(item)
@@ -426,7 +438,7 @@ export default function App() {
         )}
       </main>
 
-      {selected && user && dispatchChannel && (
+      {selected && user && !isGuest && dispatchChannel && (
         <DespachoModal
           key={`${selected.id}-${dispatchChannel}`}
           initialChannel={dispatchChannel}

@@ -84,13 +84,13 @@ cd frontend && npm test               # inclui Bearer, 401 e logout no api.ts
 ```
 
 ### Evidências da Unidade IV
-| # | Evidência | Situação |
+| # | Evidência | Print |
 |---|---|---|
-| 08 | `/docs` com o cadeado Bearer | a capturar com a API publicada |
-| 09 | Requisição sem token → 401 / visitante gravando → 403 | a capturar |
-| 10 | Banco Postgres com usuários e viagens | a capturar |
-| 11 | Painel da Guara com o serviço no ar | a capturar |
-| 12 | Frontend publicado na Vercel | a capturar |
+| 08 | `/docs` com o cadeado Bearer (Authorize → `BearerAuth`) | [08-docs-bearer-authorize.png](docs/evidencias/08-docs-bearer-authorize.png) |
+| 09 | Requisição sem token → **401** / visitante tentando gravar → **403** | [09a-sem-token-401.png](docs/evidencias/09a-sem-token-401.png) · [09b-visitante-403.png](docs/evidencias/09b-visitante-403.png) |
+| 10 | Banco Postgres da Guara com usuários e viagens | [10-postgres-usuarios-viagens.png](docs/evidencias/10-postgres-usuarios-viagens.png) |
+| 11 | Painel da Guara com `api` e `banco` saudáveis | [11-guara-servicos-no-ar.png](docs/evidencias/11-guara-servicos-no-ar.png) |
+| 12 | Frontend publicado na Vercel | [12-frontend-vercel.png](docs/evidencias/12-frontend-vercel.png) |
 
 ---
 

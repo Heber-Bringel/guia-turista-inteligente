@@ -52,7 +52,10 @@
           "id": "telegram-bot-equipe",
           "name": "Telegram Bot Equipe Suporte"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
     }
   ],
   "connections": {

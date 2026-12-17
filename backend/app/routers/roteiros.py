@@ -76,7 +76,11 @@ from app.services.n8n_service import (
     agendar_dlq_background,
     despachar_evento_clima_n8n,
 )
-from app.services.postos_service import localizar_paradas_async, projetar_paradas
+from app.services.postos_service import (
+    localizar_paradas_async,
+    postos_anp_ao_longo_da_rota,
+    projetar_paradas,
+)
 from app.services.rota_service import calcular_rota_osrm_async
 from app.services.storage_service import salvar_nova_viagem
 
@@ -599,6 +603,19 @@ async def planejar_roteiro(
                     )
                 )
 
+        # Postos regulados no caminho, independentes da autonomia (os já usados como parada ficam de fora)
+        cnpjs_nas_paradas = {p.cnpj for p in paradas_lista if p.cnpj}
+        try:
+            postos_rota_lista = [
+                ParadaItem(**posto)
+                for posto in postos_anp_ao_longo_da_rota(
+                    coordenadas_rota, payload.tipo_veiculo, excluir_cnpjs=cnpjs_nas_paradas
+                )
+            ]
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Falha ao listar postos ANP ao longo da rota: %s", exc)
+            postos_rota_lista = []
+
         # Rotas alternativas (Sugestão 01 / 02)
         alternativas = [
             RotaAlternativa(
@@ -653,6 +670,7 @@ async def planejar_roteiro(
             ),
             alternativas=alternativas,
             paradas=paradas_lista,
+            postos_rota=postos_rota_lista,
             atrativos=atrativos_lista,
             clima=ClimaInfo(
                 temperatura_c=dados_clima.get("temperatura_c"),

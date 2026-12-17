@@ -268,7 +268,7 @@ async def test_chat_com_falha_do_gemini_nao_levanta_e_cai_na_contingencia(chat_f
 
 @pytest.mark.anyio
 async def test_chat_com_timeout_cai_na_contingencia(monkeypatch: pytest.MonkeyPatch, chat_falso) -> None:
-    monkeypatch.setattr(settings, "TIMEOUT_GEMINI", 0.05)
+    monkeypatch.setattr(settings, "TIMEOUT_GEMINI_CHAT", 0.05)
     chat_falso(texto="tarde demais", atraso=1.0)
 
     resultado = await conversar_roteiro_ia_async(**CONTEXTO, mensagem="oi")
@@ -291,3 +291,16 @@ async def test_guia_com_idioma_restaura_patrimonios_traduzidos(chat_falso) -> No
 async def test_guia_sem_chave_usa_contingencia_no_idioma(sem_chave_gemini) -> None:
     texto, _, _ = await gerar_guia_ia_com_diagnostico_async("Teresina - PI", 1, "cultural", idioma="es")
     assert texto.startswith("🏛️ IDENTIDAD: Teresina")
+
+
+def test_contingencia_nao_corta_o_pedido_no_meio_da_palavra() -> None:
+    pedido = "Quero trilhas pesadas no Parque Nacional de Sete Cidades, cachoeiras e banho de rio, " * 3
+    texto, _ = gerar_resposta_chat_contingencia(
+        "Piripiri - PI", 2, "moderado", "Casal", "Culinária típica regional", pedido
+    )
+    linha = next(linha for linha in texto.splitlines() if "“" in linha)
+    citado = linha.split("“", 1)[1].split("”", 1)[0]
+
+    assert citado.endswith("…")
+    assert pedido.startswith(citado[:-1])  # termina numa palavra inteira do pedido
+    assert pedido[len(citado) - 1] == " "

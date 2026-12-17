@@ -559,6 +559,10 @@ class RoteiroResponse(BaseModel):
     geometria: GeoJsonGeometry
     alternativas: list[RotaAlternativa] | None = None
     paradas: list[ParadaItem] = Field(default_factory=list)
+    postos_rota: list[ParadaItem] = Field(
+        default_factory=list,
+        description="Postos regulados pela ANP a até 3 km da rota, na ordem do trajeto, mesmo sem parada obrigatória.",
+    )
     atrativos: list[AtrativoItem] = Field(default_factory=list)
     clima: ClimaInfo | None = None
     altimetria: AltimetriaInfo | None = None

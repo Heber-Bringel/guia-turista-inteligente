@@ -115,6 +115,8 @@ export interface Roteiro {
   geometria: GeoJsonLineString
   alternativas?: RotaAlternativa[]
   paradas: Parada[]
+  /** Postos regulados pela ANP no caminho, mesmo quando a autonomia não exige parada. */
+  postos_rota?: Parada[]
   atrativos?: Atrativo[]
   clima?: Clima
   altimetria?: Altimetria
@@ -133,6 +135,10 @@ export interface ChatMensagem extends MensagemChatItem {
   criado_em: string
   patrimonios_preservados?: string[]
   sugestoes_proximos_passos?: string[]
+  /** A IA não respondeu e o texto veio do roteiro automático do backend. */
+  fallback_utilizado?: boolean
+  /** Mensagem do viajante que originou esta resposta, para tentar de novo. */
+  pergunta?: string
 }
 
 export interface ChatRoteiroRequest {

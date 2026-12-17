@@ -155,7 +155,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/\/+$/, '') + '/api/v1/suporte/status' }}",
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/[/]+$/, '') + '/api/v1/suporte/status' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -174,12 +174,15 @@
       "position": [
         960,
         120
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
     },
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/\/+$/, '') + '/api/v1/suporte/uptime' }}",
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/[/]+$/, '') + '/api/v1/suporte/uptime' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -198,12 +201,15 @@
       "position": [
         960,
         240
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
     },
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/\/+$/, '') + '/api/v1/suporte/telemetria' }}",
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/[/]+$/, '') + '/api/v1/suporte/telemetria' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -222,12 +228,15 @@
       "position": [
         960,
         360
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
     },
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/\/+$/, '') + '/api/v1/suporte/testardlq' }}",
+        "url": "={{ ($env.FASTAPI_BASE_URL || 'http://localhost:8001').replace(/[/]+$/, '') + '/api/v1/suporte/testardlq' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -246,7 +255,10 @@
       "position": [
         960,
         480
-      ]
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
     },
     {
       "parameters": {
@@ -282,7 +294,10 @@
           "id": "telegram-bot-equipe",
           "name": "Telegram Bot Equipe Suporte"
         }
-      }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1500
     }
   ],
   "connections": {

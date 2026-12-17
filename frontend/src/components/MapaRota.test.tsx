@@ -6,12 +6,13 @@ import type { Roteiro } from '../types/roteiro'
 import { MapaRota } from './MapaRota'
 
 const markerPropsCaptured: Array<Record<string, unknown>> = []
+const mapaFalso = vi.hoisted(() => ({ fitBounds: vi.fn() }))
 
 vi.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: ReactNode }) => <div data-testid="leaflet-map">{children}</div>,
   TileLayer: () => null,
   Polyline: () => null,
-  useMap: () => ({ fitBounds: vi.fn() }),
+  useMap: () => mapaFalso,
   Popup: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
   Marker: (props: { children?: ReactNode; title?: string; eventHandlers?: Record<string, unknown> }) => {
     markerPropsCaptured.push(props as Record<string, unknown>)
@@ -109,5 +110,49 @@ describe('MapaRota (Pop-up regulatório ANP)', () => {
     render(<MapaRota roteiro={roteiroComNulls} />)
     await user.click(screen.getByRole('button', { name: 'Parada estimada (km 160)' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('Parada estimada (km 160)')
+  })
+
+  it('enquadra a rota uma vez e preserva o zoom do viajante quando o roteiro é atualizado', () => {
+    mapaFalso.fitBounds.mockClear()
+    const { rerender } = render(<MapaRota roteiro={roteiroAnpBr343} />)
+    expect(mapaFalso.fitBounds).toHaveBeenCalledTimes(1)
+
+    // A resposta do chat gera um novo objeto de roteiro com a mesma rota: o mapa não pode voltar ao zoom inicial
+    rerender(<MapaRota roteiro={{ ...roteiroAnpBr343, paradas: [...roteiroAnpBr343.paradas] }} />)
+    expect(mapaFalso.fitBounds).toHaveBeenCalledTimes(1)
+
+    rerender(<MapaRota roteiro={{ ...roteiroAnpBr343, id: 'outra-viagem' }} />)
+    expect(mapaFalso.fitBounds).toHaveBeenCalledTimes(2)
+  })
+
+  it('mostra os postos ANP do caminho mesmo sem parada obrigatória', async () => {
+    const user = userEvent.setup()
+    const postoNoCaminho = { ...roteiroAnpBr343.paradas[0]!, id: 'posto_anp_1', razao_social: 'Posto Campo Maior Ltda' }
+    render(<MapaRota roteiro={{ ...roteiroAnpBr343, paradas: [], postos_rota: [postoNoCaminho] }} />)
+
+    expect(screen.getByText(/clique em um marcador de posto/i)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Posto Campo Maior Ltda' }))
+    expect(within(screen.getByRole('dialog')).getByText('07.456.789/0001-90')).toBeInTheDocument()
+  })
+
+  it('traduz os nomes das opções de rota e o rótulo do mapa', () => {
+    const comAlternativa: Roteiro = {
+      ...roteiroAnpBr343,
+      alternativas: [
+        {
+          type: 'LineString',
+          coordinates: [[-42.801, -5.089], [-41.776, -2.905]],
+          nome: 'Sugestão 02 (Rodovias Federais / Mais Econômica)',
+          distancia_km: 350,
+          duracao_minutos: 300,
+        },
+      ],
+    }
+    render(<MapaRota roteiro={comAlternativa} language="en" />)
+
+    expect(screen.getByRole('tab', { name: /Option 01 · Main route/ })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: /Option 02 · Most economical/ })).toBeInTheDocument()
+    expect(screen.getByLabelText('Route map from Teresina to Parnaíba')).toBeInTheDocument()
+    expect(screen.queryByText(/Sugestão/)).not.toBeInTheDocument()
   })
 })

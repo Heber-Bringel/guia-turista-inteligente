@@ -75,7 +75,7 @@ Sem `DATABASE_URL` o backend usa SQLite (`guia_turista.db`) e cria as tabelas so
 | `VITE_API_URL` | frontend | URL da API com `/api/v1` |
 | `VITE_GOOGLE_CLIENT_ID` | frontend | mesmo client ID do backend |
 
-Nenhum segredo vai para o repositório. Deploy: [backend na Guara](./docs/DEPLOY_GUARA.md) · [frontend na Vercel](./docs/DEPLOY_FRONTEND_VERCEL.md).
+Nenhum segredo vai para o repositório. Deploy: [backend na Guara](./docs/DEPLOY_GUARA.md) · [n8n na Guara](./docs/DEPLOY_N8N_GUARA.md) · [frontend na Vercel](./docs/DEPLOY_FRONTEND_VERCEL.md).
 
 ### Testes
 ```bash

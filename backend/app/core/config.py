@@ -33,9 +33,17 @@ class Settings(BaseSettings):
         default="", description="Client ID do Google Identity Services para validar tokens no backend."
     )
 
+    DATABASE_URL: str = Field(
+        default="sqlite:///./guia_turista.db",
+        description=(
+            "URL do banco. Produção: postgresql://usuario:senha@host:5432/banco (Guara Cloud). "
+            "Sem variável definida usa SQLite local para desenvolvimento."
+        ),
+    )
+
     DATA_FILE_PATH: str = Field(
         default="static/data/viagens.json",
-        description="Caminho relativo ou absoluto do arquivo JSON de persistência das viagens.",
+        description="Arquivo JSON legado das viagens, lido só pelo script de importação para o banco.",
     )
 
     # Segurança Operacional (ChatOps / Suporte Restrito)

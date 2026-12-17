@@ -21,7 +21,7 @@ def test_readyz_readiness_probe_retorna_200(client: TestClient) -> None:
     dados = response.json()
     assert dados["status"] == "ready"
     assert dados["http_client"] is True
-    assert dados["storage_writable"] is True
+    assert dados["database"] is True
 
 
 def test_docs_e_redoc_disponiveis(client: TestClient) -> None:

@@ -77,8 +77,12 @@ def test_schemas_create_e_update_proibem_campos_extras() -> None:
         MarcarVisitaUpdate.model_validate({"atrativo_id": "atr_1", "visitado": True, "extra": "x"})
 
 
-def test_segredos_nao_possuem_valor_padrao_fixo_no_codigo() -> None:
+def test_segredos_nao_possuem_valor_padrao_fixo_no_codigo(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Garante que JWT_SECRET e SUPPORT_API_KEY dependam de variáveis de ambiente."""
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("SUPPORT_API_KEY", raising=False)
     cfg_limpa = Settings(_env_file=None)
     assert cfg_limpa.JWT_SECRET == ""
     assert cfg_limpa.SUPPORT_API_KEY == ""
